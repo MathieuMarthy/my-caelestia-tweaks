@@ -95,7 +95,7 @@ Each module gets its own branch, merged into `main` once the module has been tes
 ./dev bash                             # a terminal in the container
 ```
 
-`./dev` only needs Docker. It runs the command in a container that has the latest caelestia release and the right version of each tool, without touching your config or your running shell. The first run takes several minutes, and so does the first one after a caelestia release. To update the tools too, run `docker pull archlinux` first.
+`./dev` only needs Docker, usable without `sudo`, and a network connection to look for a new caelestia release. It runs the command in a container that has the latest caelestia release and the right version of each tool, without touching your config or your running shell. The first run takes several minutes, and so does the first one after a caelestia release. To update the tools too, run `docker pull archlinux` first.
 
 The checks are in `check.sh`:
 
@@ -105,7 +105,7 @@ The checks are in `check.sh`:
 
 They don't start the shell, so they don't replace a look at the result on screen.
 
-GitHub runs the same checks on each pull request and on `main`, and every week to find out when a new version of caelestia breaks a module.
+GitHub runs the same checks on each pull request and on `main`, and every week to find out when a new version of caelestia breaks a module. In a public repo, GitHub stops the weekly run after 60 days without activity: turn it back on in the Actions tab.
 
 ## License
 

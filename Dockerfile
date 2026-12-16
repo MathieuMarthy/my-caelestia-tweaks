@@ -12,7 +12,8 @@ RUN for package in libcava qt6-m3shapes-git quickshell-git; do \
             && cd /tmp/$package && makepkg -si --noconfirm" || exit 1; \
     done
 
-# Docker rebuilds from here when a new version of caelestia is released.
+# Docker rebuilds from here when a new version of caelestia is released. The CI rebuilds
+# everything, because it only caches the final image.
 ADD https://github.com/caelestia-dots/shell/releases/latest/download/caelestia-shell-latest.tar.gz /tmp/
 RUN mkdir /tmp/caelestia && tar xf /tmp/caelestia-shell-latest.tar.gz -C /tmp/caelestia --strip-components 1 \
     && cd /tmp/caelestia \

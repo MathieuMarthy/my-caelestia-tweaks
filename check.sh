@@ -38,9 +38,10 @@ check_modules() (
     for file in "${files[@]}"; do
         qmlformat "$file" | diff -u --label "$file" --label "$file (formatted)" "$file" - || code=1
     done
-    # Same warnings as caelestia's .qmllint.ini.
+    # Same warnings as caelestia's .qmllint.ini, plus the missing imports and components.
+    # The paths are absolute because qmllint wrongly reports singletons with relative ones.
     qmllint -I "$sandbox" --max-warnings 0 \
-        --id-shadows-member disable --import info --unused-imports warning "${files[@]}" || code=1
+        --id-shadows-member disable --import warning --unused-imports warning "${files[@]/#/$PWD/}" || code=1
     return "$code"
 )
 
