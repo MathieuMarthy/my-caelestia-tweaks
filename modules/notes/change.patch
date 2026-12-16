@@ -1,0 +1,69 @@
+diff --git a/modules/dashboard/Content.qml b/modules/dashboard/Content.qml
+index b5abdbb..7614f86 100644
+--- a/modules/dashboard/Content.qml
++++ b/modules/dashboard/Content.qml
+@@ -40,11 +40,18 @@ Item {
+                 iconName: "cloud",
+                 text: Tr.tr("Weather"),
+                 enabled: Config.dashboard.showWeather
++            },
++            {
++                component: notesComponent,
++                iconName: "edit_note",
++                text: Tr.tr("Notes"),
++                enabled: true
+             }
+         ];
+         return allTabs.filter(tab => tab.enabled);
+     }
+ 
++    readonly property bool editingNote: ((view.currentItem as Loader)?.item as NotesTab)?.editing ?? false
+     readonly property real nonAnimWidth: dashboardTabs.length > 0 ? view.implicitWidth + viewWrapper.anchors.margins * 2 : 0
+     readonly property real nonAnimHeight: dashboardTabs.length > 0 ? tabs.implicitHeight + tabs.anchors.topMargin + view.implicitHeight + viewWrapper.anchors.margins * 2 : 0
+ 
+@@ -186,6 +193,12 @@ Item {
+                 WeatherTab {}
+             }
+ 
++            Component {
++                id: notesComponent
++
++                NotesTab {}
++            }
++
+             Behavior on contentX {
+                 Anim {}
+             }
+diff --git a/modules/dashboard/Wrapper.qml b/modules/dashboard/Wrapper.qml
+index ecb2d24..2bbc94a 100644
+--- a/modules/dashboard/Wrapper.qml
++++ b/modules/dashboard/Wrapper.qml
+@@ -28,6 +28,7 @@ Item {
+     }
+ 
+     readonly property real nonAnimHeight: (content.item as Content)?.nonAnimHeight ?? 0
++    readonly property bool editingNote: shouldBeActive && ((content.item as Content)?.editingNote ?? false)
+     readonly property bool shouldBeActive: screenState.dashboard && Config.dashboard.enabled
+     property real offsetScale: shouldBeActive ? 0 : 1
+ 
+diff --git a/modules/drawers/ContentWindow.qml b/modules/drawers/ContentWindow.qml
+index 3ca0014..44b85fe 100644
+--- a/modules/drawers/ContentWindow.qml
++++ b/modules/drawers/ContentWindow.qml
+@@ -60,7 +60,15 @@ StyledWindow {
+     name: "drawers"
+     WlrLayershell.exclusionMode: ExclusionMode.Ignore
+     WlrLayershell.layer: (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
+-    WlrLayershell.keyboardFocus: screenState.launcher || screenState.session ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
++    WlrLayershell.keyboardFocus: {
++        if (screenState.launcher || screenState.session)
++            return WlrKeyboardFocus.OnDemand;
++        // Only once a note is being edited, or hovering the dashboard would take the keyboard from the active window.
++        // Exclusive cancels the focus grab, which closes the dashboard, but without a grab OnDemand waits for the mouse to move.
++        if (panels.dashboard.editingNote)
++            return focusGrab.active ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive;
++        return WlrKeyboardFocus.None;
++    }
+ 
+     mask: hasFullscreen ? emptyRegion : regions
+ 

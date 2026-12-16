@@ -4,6 +4,16 @@ My small UI changes to the [caelestia shell](https://github.com/caelestia-dots/s
 
 Tested with `caelestia-shell` 2.6.0 on CachyOS. This is a personal project, with no guarantee of maintenance.
 
+## Modules
+
+| Module | Effect |
+|---|---|
+| `notes` | adds a Notes tab to the dashboard, with several notes that can be pinned |
+
+In `notes`, type `- ` at the start of a line for a bullet, or `[] ` for a checkbox. Enter continues the list, and ends it on an empty item. The button next to the title also adds or removes a checkbox.
+
+It saves within a second of each change, unencrypted, in `~/.local/share/caelestia/notes.json`. Removing the module keeps this file. Stop the shell before editing it by hand, or your changes will be overwritten.
+
 ## Install
 
 You need `git` and caelestia installed from the package (in `/etc/xdg/quickshell/caelestia`).
