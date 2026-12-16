@@ -29,6 +29,12 @@ Item {
         editorView.contentY = CUtils.clamp(editor.cursorRectangle.y - viewY, 0, Math.max(0, editorView.contentHeight - editorView.height));
     }
 
+    function render(): void {
+        const progress = editorView.contentY / Math.max(1, editor.contentHeight);
+        editor.focus = false;
+        previewView.contentY = CUtils.clamp(progress * preview.implicitHeight, 0, Math.max(0, preview.implicitHeight - previewView.height));
+    }
+
     implicitWidth: 840
     implicitHeight: 400
 
@@ -149,7 +155,12 @@ Item {
                         font: Tokens.font.body.small
                         renderType: TextEdit.NativeRendering
 
-                        Keys.onEscapePressed: focus = false
+                        Keys.onEscapePressed: root.render()
+                        // Give the keyboard back when the launcher or the session menu takes over.
+                        onActiveFocusChanged: {
+                            if (!activeFocus && Window.active)
+                                focus = false;
+                        }
                         onTextChanged: {
                             if (text !== Notes.currentText)
                                 Notes.edit(text);
@@ -186,8 +197,9 @@ Item {
                             id: preview
 
                             width: parent.width
-                            // Markdown joins lines unless they end with two spaces
-                            text: previewView.visible ? Notes.currentText.replace(/\n/g, "  \n") : ""
+                            // A zero-width space after "<" keeps text like "<user>" from being hidden as an HTML tag.
+                            // Markdown joins lines unless they end with two spaces.
+                            text: previewView.visible ? Notes.currentText.replace(/<(?!https?:)/g, "<\u200b").replace(/\n/g, "  \n") : ""
                             textFormat: Text.MarkdownText
                             wrapMode: Text.Wrap
                             onLinkActivated: link => Qt.openUrlExternally(link)
@@ -206,7 +218,7 @@ Item {
                     icon: editor.focus ? "visibility" : "edit"
                     onClicked: {
                         if (editor.focus)
-                            editor.focus = false;
+                            root.render();
                         else
                             root.edit(previewView.width, previewView.contentY + previewView.height);
                     }
@@ -269,7 +281,11 @@ Item {
                 type: IconButton.Text
                 icon: "check"
                 inactiveOnColour: Colours.palette.m3error
-                onClicked: Notes.remove(row.index)
+                onClicked: {
+                    if (row.index === Notes.currentIndex)
+                        previewView.contentY = 0;
+                    Notes.remove(row.index);
+                }
             }
 
             // Cancel takes the place of delete, so a double click never deletes a note.

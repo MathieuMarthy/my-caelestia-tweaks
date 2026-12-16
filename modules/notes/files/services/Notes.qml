@@ -59,9 +59,12 @@ Singleton {
     }
 
     function remove(index: int): void {
-        notes.remove(index);
-        if (index < currentIndex || currentIndex === notes.count)
+        // Moved to the end first, or the editor would briefly load another note and lose the cursor.
+        const last = notes.count - 1;
+        notes.move(index, last, 1);
+        if (index < currentIndex || currentIndex === last)
             currentIndex = Math.max(0, currentIndex - 1);
+        notes.remove(last);
         saveTimer.start();
     }
 
@@ -111,7 +114,8 @@ Singleton {
                         }));
                 if (data.some(n => typeof n.content !== "string"))
                     throw new Error("not a list of notes");
-                for (const note of data)
+                // Not sort(), which isn't stable here.
+                for (const note of [...data.filter(n => n.pinned), ...data.filter(n => !n.pinned)])
                     notes.append(note);
                 root.loaded = true;
             } catch (e) {
