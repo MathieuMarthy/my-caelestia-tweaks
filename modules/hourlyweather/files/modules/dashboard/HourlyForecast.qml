@@ -6,11 +6,10 @@ import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components
-import qs.components.containers
 import qs.services
 import qs.utils
 
-StyledFlickable {
+Flickable {
     id: root
 
     // The service only refreshes while the computer is awake, so after a suspend its list can start with past hours.
@@ -49,7 +48,7 @@ StyledFlickable {
     implicitHeight: row.implicitHeight
     contentWidth: row.implicitWidth
     contentHeight: height
-    flickableDirection: Flickable.HorizontalFlick
+    interactive: false // Dragging past the start would change the dashboard tab, so the MouseArea below scrolls instead
     clip: true
 
     FontMetrics {
@@ -175,13 +174,23 @@ StyledFlickable {
         }
     }
 
-    // Takes every wheel event: a mouse wheel only scrolls vertically, and past the end the dashboard would change tab.
     MouseArea {
-        anchors.fill: row
-        acceptedButtons: Qt.NoButton
+        property real pressX
+
+        function scroll(delta: real): void {
+            root.contentX = CUtils.clamp(root.contentX + delta, 0, Math.max(0, root.contentWidth - root.width));
+        }
+
+        width: Math.max(root.width, row.width)
+        height: root.height
+        preventStealing: true
+        onPressed: event => pressX = event.x
+        onPositionChanged: event => scroll(pressX - event.x)
+        // Takes every wheel event, even past the ends, or the dashboard would change tab.
         onWheel: event => {
-            const delta = event.angleDelta.x || event.angleDelta.y;
-            root.contentX = CUtils.clamp(root.contentX - delta, 0, Math.max(0, root.contentWidth - root.width));
+            // On a touchpad, angleDelta is 12 times the distance in pixels.
+            const delta = event.phase === Qt.NoScrollPhase ? event.angleDelta : event.pixelDelta;
+            scroll(-(Math.abs(delta.x) > Math.abs(delta.y) ? delta.x : delta.y));
         }
     }
 }
