@@ -6,6 +6,7 @@ Personal UI modules for the caelestia shell (QML, run by Quickshell), managed by
 
 - **One branch per feature.** Never develop on `main`, which must always be installable. Several commits per branch are fine.
 - **Everything is tested before it is merged**, alone and with the other modules.
+- **Every module has automated tests** in `tests/<module>.qml`, written with the module and not after it. They run in the real caelestia, not on fake components. Cover each behaviour the user sees, how it interacts with the rest of the shell, and each bug fixed.
 - **Everything is reviewed by a code review subagent before it is merged**: modules, script, tests and docs.
 - **Commits and PR titles follow [Conventional Commits](https://www.conventionalcommits.org/):** `type(scope): description`, in the imperative and starting in lowercase. The scope is the module name, as in `feat(notes): add pins`. Leave it out for the rest of the repo, as in `docs: explain the pacman hook`.
 - **Merge into `main` or push only when the user asks for it.**
@@ -26,8 +27,8 @@ Reuse caelestia's own components, services and config instead of rewriting them.
 ## Workflow
 
 1. **Branch:** `git switch -c my-module main`.
-2. **Build the module** in `modules/my-module/`, following "Creating a module" in the README.
-3. **Run `./dev`**, which runs all the checks in a container, with each module alone and then all of them. It leaves the user's config and running shell alone. The CI runs the same checks. Don't use the tools installed on the machine: their versions differ, and `qmlformat` may be the Qt 5 one. If `tweaks` changed, add a test in `tests/tweaks.bats` for each bug fixed. To see what a module changes:
+2. **Build the module** in `modules/my-module/`, following "Creating a module" in the README, and its tests in `tests/my-module.qml`, following `tests/hourlyweather.qml`. Use fixed data and no network. Check that the test of a bug fails without the fix.
+3. **Run `./dev`**, which runs all the checks in a container, including the tests of the modules, with each module alone and then all of them. It leaves the user's config and running shell alone. The CI runs the same checks. Don't use the tools installed on the machine: their versions differ, and `qmlformat` may be the Qt 5 one. If `tweaks` changed, add a test in `tests/tweaks.bats` for each bug fixed. To see what a module changes:
 
    ```sh
    sandbox=$(mktemp -d)
