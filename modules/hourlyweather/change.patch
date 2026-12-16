@@ -51,3 +51,25 @@ index 20420c4..e10664c 100644
              spacing: Tokens.spacing.medium
  
              Repeater {
+diff --git a/services/Weather.qml b/services/Weather.qml
+index 3df5df9..f3b9d5b 100644
+--- a/services/Weather.qml
++++ b/services/Weather.qml
+@@ -16,6 +16,7 @@ Singleton {
+     property var cc
+     property list<var> forecast
+     property list<var> hourlyForecast
++    property int timeShift // Between the computer's time and the location's, in ms
+ 
+     property bool ipApiRequestPending: false
+     property double ipApiBlockedUntil: 0
+@@ -260,7 +261,8 @@ Singleton {
+             forecast = forecastList;
+ 
+             const hourlyList = [];
+-            const now = new Date();
++            timeShift = (json.utc_offset_seconds + new Date().getTimezoneOffset() * 60) * 1000;
++            const now = Date.now() + timeShift;
+             for (let i = 0; i < json.hourly.time.length; i++) {
+                 const time = new Date(json.hourly.time[i].replace("T", " "));
+ 
