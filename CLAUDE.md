@@ -7,6 +7,7 @@ Personal UI modules for the caelestia shell (QML, run by Quickshell), managed by
 - **One branch per feature.** Never develop on `main`, which must always be installable. Several commits per branch are fine.
 - **Everything is tested before it is merged**, alone and with the other modules.
 - **Everything is reviewed by a code review subagent before it is merged**: modules, script, tests and docs.
+- **Commits and PR titles follow [Conventional Commits](https://www.conventionalcommits.org/):** `type(scope): description`, in the imperative and starting in lowercase. The scope is the module name, as in `feat(notes): add pins`. Leave it out for the rest of the repo, as in `docs: explain the pacman hook`.
 - **Merge into `main` or push only when the user asks for it.**
 - Never edit `/etc/xdg/quickshell/caelestia` (owned by the package) or `~/.config/quickshell/caelestia` (generated, overwritten on each rebuild).
 - Modules stay independent: a module must never need another one, and each must install and uninstall on its own.
