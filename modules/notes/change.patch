@@ -1,5 +1,5 @@
 diff --git a/modules/dashboard/Content.qml b/modules/dashboard/Content.qml
-index b5abdbb..9be5137 100644
+index b5abdbb..7678df3 100644
 --- a/modules/dashboard/Content.qml
 +++ b/modules/dashboard/Content.qml
 @@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
@@ -23,7 +23,7 @@ index b5abdbb..9be5137 100644
              }
          ];
          return allTabs.filter(tab => tab.enabled);
-@@ -186,6 +193,23 @@ Item {
+@@ -186,6 +193,27 @@ Item {
                  WeatherTab {}
              }
  
@@ -37,11 +37,15 @@ index b5abdbb..9be5137 100644
 +            // edited, or opening the dashboard would take the keyboard from the active window.
 +            // This can't be in NotesTab: unloading the tab would leave the keyboard captured.
 +            Binding {
++                // Same cases as focusGrab in ContentWindow. Exclusive would cancel the grab, which closes the
++                // dashboard. Without a grab, OnDemand would only get the keyboard once the mouse moves.
++                readonly property bool grabbed: !Config.dashboard.showOnHover || root.screenState.launcher || root.screenState.session || root.screenState.sidebar
++
 +                when: root.screenState.dashboard && ((view.currentItem as Loader)?.item as NotesTab)?.editing === true
 +
 +                target: root.QsWindow.window
 +                property: "WlrLayershell.keyboardFocus"
-+                value: WlrKeyboardFocus.Exclusive // With OnDemand, Hyprland waits for the mouse to move
++                value: grabbed ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
 +            }
 +
              Behavior on contentX {
