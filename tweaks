@@ -1,0 +1,229 @@
+#!/usr/bin/env bash
+# Manages personal modules on top of the caelestia shell, without touching the package.
+set -euo pipefail
+
+REPO=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
+SRC=${CAELESTIA_SRC:-/etc/xdg/quickshell/caelestia}
+DEST=$CONFIG/quickshell/caelestia
+MARKER=.caelestia-tweaks
+STATE=$CONFIG/caelestia-tweaks
+ENABLED=$STATE/enabled
+BROKEN=$STATE/broken
+RESTART=${TWEAKS_RESTART:-}
+unset TWEAKS_RESTART # or the restarted shell and its apps would inherit it
+WORK=
+STOPPED=
+
+die() { echo "tweaks: $*" >&2; exit 1; }
+
+usage() {
+    cat <<USAGE
+Usage: tweaks <command> [module...]
+
+  install [module...]  enable modules (all by default) and restart the shell
+  remove [module...]   disable modules (all by default) and restart the shell
+  update               git pull, rebuild and restart the shell
+  rebuild              rebuild only
+  status               list modules and their state
+  hook                 print the pacman hook to install
+USAGE
+}
+
+available() {
+    local dir
+    for dir in "$REPO"/modules/*/; do
+        [[ -d $dir ]] && basename "$dir"
+    done
+    return 0
+}
+
+enabled() {
+    [[ ! -f $ENABLED ]] || LC_ALL=C sort -u "$ENABLED" | sed '/^[[:space:]]*$/d'
+}
+
+# Applies a module in $WORK/trial, which is discarded on failure.
+# set -e is off here (called from an if), so each step handles its own failure.
+apply_module() {
+    local module=$REPO/modules/$1 trial=$WORK/trial file
+    [[ -d $module ]] || { echo "not in the repo"; return 1; }
+    [[ -d $module/files || -f $module/change.patch ]] ||
+        { echo "no files/ or change.patch"; return 1; }
+
+    rm -rf "$trial" && cp -r "$WORK/shell" "$trial" || return 1
+    if [[ -f $module/change.patch ]]; then
+        # Without GIT_CEILING_DIRECTORIES, git apply skips the patch when ~/.config is in a git repo.
+        (cd "$trial" && GIT_CEILING_DIRECTORIES=$WORK git apply --whitespace=nowarn "$module/change.patch") || return 1
+    fi
+    if [[ -d $module/files ]]; then
+        while IFS= read -r -d '' file; do
+            [[ ! -e $trial/$file && ! -L $trial/$file ]] || { echo "$file already exists"; return 1; }
+        done < <(cd "$module/files" && find . ! -type d -printf '%P\0')
+        cp -r "$module/files/." "$trial/" || return 1
+    fi
+    rm -rf "$WORK/shell" && mv -T "$trial" "$WORK/shell"
+}
+
+# Takes the lock and checks that we can proceed, before changing anything.
+prepare() {
+    mkdir -p "$STATE" "$(dirname "$DEST")"
+    exec 9> "$STATE/lock"
+    flock 9
+    [[ ! -e $DEST || -e $DEST/$MARKER ]] ||
+        die "$DEST was not created by tweaks, leaving it alone"
+    rm -rf "$(dirname "$DEST")"/.caelestia-tweaks.* # left over from a killed run
+}
+
+# Quickshell identifies a shell by its path, which changes when $DEST appears or
+# disappears, so the shell must be stopped before the swap and started after it.
+stop_shell() {
+    if [[ -z $RESTART && -e $DEST ]]; then
+        echo "To see the result: caelestia shell -r -d"
+    elif [[ -z $RESTART || -z ${WAYLAND_DISPLAY:-} ]] || ! hash caelestia qs 2>/dev/null; then
+        echo "Shell not restarted: log out and back in to see the result."
+    else
+        STOPPED=1
+        caelestia shell -k || die "could not stop the shell, nothing was changed"
+    fi
+}
+
+cleanup() {
+    [[ -z $WORK ]] || rm -rf "$WORK" || true
+    [[ -n $STOPPED ]] || return 0
+    # -r waits for an old shell that is still closing, for example after a Ctrl-C.
+    # 9>&-: otherwise the restarted shell would hold the lock for as long as it runs.
+    caelestia shell -r -d 9>&- || true
+    # The command above succeeds even if the config fails to load; -s needs a running shell.
+    if ! caelestia shell -s > /dev/null 2>&1; then
+        echo "tweaks: the shell did not start, run '$REPO/tweaks remove' to go back to stock caelestia" >&2
+        exit 1
+    fi
+}
+
+# Rebuilds the copy with the given modules, which become the enabled list.
+rebuild() {
+    local name reason broken=()
+    trap cleanup EXIT
+    WORK=$(mktemp -d "$(dirname "$DEST")/.caelestia-tweaks.XXXXXX")
+
+    if (($#)); then
+        [[ -f $SRC/shell.qml ]] || die "caelestia not found in $SRC"
+        cp -r "$SRC" "$WORK/shell"
+        touch "$WORK/shell/$MARKER"
+        for name; do
+            if reason=$(apply_module "$name" 2>&1); then
+                echo "✓ $name"
+            else
+                echo "✗ $name skipped: $reason" >&2
+                broken+=("$name")
+            fi
+        done
+    fi
+
+    if (($#)) || [[ -e $DEST ]]; then
+        stop_shell
+    fi
+    # The copy stays even if every module fails: the running shell still reads files
+    # from it, including the lock screen's PAM configuration.
+    if (($#)) && [[ -e $DEST ]]; then
+        mv -T --exchange "$WORK/shell" "$DEST"
+    elif (($#)); then
+        mv -T "$WORK/shell" "$DEST"
+    elif [[ -e $DEST ]]; then
+        mv -T "$DEST" "$WORK/shell"
+    fi
+    printf '%s\n' "$@" | sed '/^$/d' > "$ENABLED" # printf without arguments writes an empty line
+    printf '%s\n' "${broken[@]}" | sed '/^$/d' > "$BROKEN"
+    (($#)) || echo "No module enabled: stock caelestia."
+
+    if ((${#broken[@]})); then
+        # Not during a restart: caelestia is the notification server, and it is stopped.
+        [[ -n $RESTART ]] ||
+            DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$UID/bus} \
+            notify-send "caelestia-tweaks" "Skipped modules: ${broken[*]}" 2>/dev/null || true
+        return 1
+    fi
+}
+
+install_modules() {
+    local name modules=("$@")
+    ((${#modules[@]})) || mapfile -t modules < <(available)
+    ((${#modules[@]})) || die "no module in the repo"
+    for name in "${modules[@]}"; do
+        available | grep -Fxq -- "$name" || die "unknown module: $name"
+    done
+    prepare
+    mapfile -t modules < <({ enabled; printf '%s\n' "${modules[@]}"; } | LC_ALL=C sort -u)
+    rebuild "${modules[@]}"
+}
+
+remove_modules() {
+    local name modules=()
+    prepare
+    if (($#)); then
+        for name; do
+            enabled | grep -Fxq -- "$name" || die "module not enabled: $name"
+        done
+        mapfile -t modules < <(enabled | grep -Fxv -f <(printf '%s\n' "$@"))
+    fi
+    rebuild "${modules[@]}"
+}
+
+rebuild_enabled() {
+    local modules
+    prepare
+    mapfile -t modules < <(enabled)
+    rebuild "${modules[@]}"
+}
+
+status() {
+    local name state
+    { available; enabled; } | LC_ALL=C sort -u | while IFS= read -r name; do
+        state=inactive
+        if grep -Fxqs -- "$name" "$BROKEN"; then
+            state=broken
+        elif grep -Fxqs -- "$name" "$ENABLED"; then
+            state=active
+        fi
+        printf '%-8s %s\n' "$state" "$name"
+    done
+}
+
+# pacman runs hooks as root, so switch back to the user and their HOME.
+hook() {
+    cat <<HOOK
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = caelestia-shell
+Target = caelestia-shell-git
+
+[Action]
+Description = Reapplying caelestia-tweaks modules...
+When = PostTransaction
+Exec = /usr/bin/runuser -u $(id -un) -- /usr/bin/env "HOME=$HOME" "XDG_CONFIG_HOME=$CONFIG" "$REPO/tweaks" rebuild
+HOOK
+}
+
+main() {
+    local cmd=${1:-}
+    shift || true
+    case $cmd in
+        install|remove|update|rebuild|hook)
+            ((EUID)) || die "run this without sudo" ;;&
+        install) RESTART=1; install_modules "$@" ;;
+        remove) RESTART=1; remove_modules "$@" ;;
+        update)
+            git -C "$REPO" pull --ff-only
+            # The pull may have changed this script, so run the new version.
+            TWEAKS_RESTART=1 exec "$REPO/tweaks" rebuild ;;
+        rebuild) rebuild_enabled ;;
+        status) status ;;
+        hook) hook ;;
+        ''|-h|--help|help) usage ;;
+        *) usage >&2; exit 1 ;;
+    esac
+}
+
+main "$@"

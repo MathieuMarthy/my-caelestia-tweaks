@@ -1,0 +1,81 @@
+# my-caelestia-tweaks
+
+My small UI changes to the [caelestia shell](https://github.com/caelestia-dots/shell), as independent modules.
+
+Tested with `caelestia-shell` 2.6.0 on CachyOS. This is a personal project, with no guarantee of maintenance.
+
+## Install
+
+You need `git` and caelestia installed from the package (in `/etc/xdg/quickshell/caelestia`).
+
+```sh
+git clone https://github.com/MathieuMarthy/my-caelestia-tweaks
+cd my-caelestia-tweaks
+./tweaks install              # or ./tweaks install my-module
+```
+
+The shell restarts by itself. If you run the command outside your graphical session (TTY, SSH), log out and back in afterwards.
+
+Then install the pacman hook, which reapplies the modules after each caelestia update:
+
+```sh
+sudo mkdir -p /etc/pacman.d/hooks
+./tweaks hook | sudo tee /etc/pacman.d/hooks/caelestia-tweaks.hook
+```
+
+The hook contains the path to the repo: reinstall it if you move the folder. Without the hook, run `./tweaks rebuild` after each caelestia update.
+
+## Commands
+
+| Command | Effect |
+|---|---|
+| `./tweaks install [module...]` | enable modules (all by default), then restart the shell |
+| `./tweaks remove [module...]` | disable modules (all by default), then restart the shell |
+| `./tweaks update` | `git pull`, rebuild, then restart the shell |
+| `./tweaks rebuild` | rebuild only; run `caelestia shell -r -d` to see the result |
+| `./tweaks status` | list modules: active, inactive or broken |
+| `./tweaks hook` | print the pacman hook |
+
+Run these commands without `sudo`. `install`, `remove`, `update` and `rebuild` return 1 if an enabled module was skipped, even when the others were applied.
+
+If the shell does not start, the command says so. `./tweaks remove` brings back the stock version.
+
+To uninstall everything: `./tweaks remove`, then `sudo rm /etc/pacman.d/hooks/caelestia-tweaks.hook` and `rm -r ~/.config/caelestia-tweaks`.
+
+## How it works
+
+The package files are never modified. The script copies the stock version to `~/.config/quickshell/caelestia`, which Quickshell loads first, and applies the enabled modules to it. This copy is regenerated every time, so don't keep any changes in it.
+
+A module that no longer applies is skipped entirely and does not affect the others. The terminal shows the reason, and `rebuild` and the pacman hook also send a notification. A patch can also apply cleanly and still break the UI, so check your modules after a big update.
+
+The list of enabled modules is in `~/.config/caelestia-tweaks/enabled`, managed by `install` and `remove`.
+
+The pacman hook does not restart the shell: changes show up the next time it starts. If the hook fails, the error is in pacman's output; run `./tweaks rebuild` in that case.
+
+## Creating a module
+
+```
+modules/my-module/
+    files/          # new files, at the same paths as in caelestia
+    change.patch    # changes to existing files
+```
+
+At least one of the two is required. Put as much as possible in `files/` and keep the patch minimal, so it survives updates better. `files/` cannot replace an existing file. Modules are applied in alphabetical order.
+
+To create `change.patch`, start from a copy of the stock version:
+
+```sh
+mkdir -p ~/path/to/repo/modules/my-module
+rm -rf /tmp/caelestia-edit    # always start clean, or the patch may depend on another module
+cp -r /etc/xdg/quickshell/caelestia /tmp/caelestia-edit
+cd /tmp/caelestia-edit
+git init -q && git add -A
+# edit the existing files, then:
+git diff > ~/path/to/repo/modules/my-module/change.patch
+```
+
+Each module gets its own branch, merged into `main` once the module has been tested alone and with the others. On a local branch, use `install` or `rebuild`: `update` fails until the branch tracks one on GitHub (`git push -u`). `./test.sh` tests the script.
+
+## License
+
+GPL-3.0, like caelestia.
