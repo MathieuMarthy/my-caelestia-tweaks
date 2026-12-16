@@ -22,7 +22,7 @@ Singleton {
             notes.insert(0, {
                 content: ""
             });
-            saveTimer.restart();
+            saveTimer.start();
         }
         currentIndex = 0;
     }
@@ -31,14 +31,14 @@ Singleton {
         if (notes.count === 0)
             add();
         notes.setProperty(currentIndex, "content", text);
-        saveTimer.restart();
+        saveTimer.start();
     }
 
     function remove(index: int): void {
         notes.remove(index);
         if (index < currentIndex || currentIndex === notes.count)
             currentIndex = Math.max(0, currentIndex - 1);
-        saveTimer.restart();
+        saveTimer.start();
     }
 
     function save(): void {
@@ -53,7 +53,8 @@ Singleton {
     }
 
     // shortcut: Quickshell runs no hook when it stops, so the last second of typing can be lost.
-    // Save on every edit if that becomes a problem.
+    // Save on every edit if that becomes a problem. Started with start(), not restart(), or typing
+    // without a pause would never be saved.
     Timer {
         id: saveTimer
 

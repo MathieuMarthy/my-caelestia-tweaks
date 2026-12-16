@@ -10,7 +10,7 @@ Tested with `caelestia-shell` 2.6.0 on CachyOS. This is a personal project, with
 |---|---|
 | `notes` | adds a Notes tab to the dashboard, with several plain text notes |
 
-`notes` saves one second after the last change, unencrypted, in `~/.local/share/caelestia/notes.json`. Removing the module keeps this file. Stop the shell before editing it by hand, or your changes will be overwritten.
+`notes` saves within a second of each change, unencrypted, in `~/.local/share/caelestia/notes.json`. Removing the module keeps this file. Stop the shell before editing it by hand, or your changes will be overwritten.
 
 ## Install
 

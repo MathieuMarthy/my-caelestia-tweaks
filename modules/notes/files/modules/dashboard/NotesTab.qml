@@ -50,6 +50,7 @@ Item {
                     text: Tr.tr("New note")
                     onClicked: {
                         Notes.add();
+                        list.positionViewAtBeginning();
                         editor.forceActiveFocus();
                     }
                 }
