@@ -176,6 +176,7 @@ Item {
 
                             Layout.fillWidth: true
                             clip: true
+                            autoScroll: activeFocus // Otherwise a long title shows its end
                             text: Notes.currentTitle
                             font: Tokens.font.body.builders.large.weight(Font.Medium).build()
 
@@ -273,8 +274,8 @@ Item {
                                         return;
                                     const checked = editor.text[box] === "☑";
                                     const scroll = editorView.contentY;
+                                    editor.insert(box + 1, checked ? "☐" : "☑"); // Before removing, or a cursor at the box would move
                                     editor.remove(box, box + 1);
-                                    editor.insert(box, checked ? "☐" : "☑");
                                     editorView.contentY = scroll; // Editing scrolls to the cursor, which may be far away
                                 }
                             }
@@ -321,7 +322,7 @@ Item {
 
             StyledText {
                 Layout.fillWidth: true
-                text: row.confirming ? Tr.tr("Delete?") : row.title.trim() || row.content.trim().split("\n")[0] || Tr.tr("Empty note")
+                text: row.confirming ? Tr.tr("Delete?") : (row.title.trim() || row.content.trim()).split("\n")[0] || Tr.tr("Empty note")
                 color: row.confirming ? Colours.palette.m3error : Colours.palette.m3onSurface
                 elide: Text.ElideRight
             }
