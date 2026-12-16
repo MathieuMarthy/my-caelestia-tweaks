@@ -1,0 +1,51 @@
+# Working on this repo
+
+Personal UI modules for the caelestia shell (QML, run by Quickshell), managed by the `tweaks` script. Read `README.md` first: it explains the commands, how the copy is built and the module format.
+
+## Rules
+
+- **One branch per feature.** Never develop on `main`, which must always be installable. Several commits per branch are fine.
+- **Everything is tested before it is merged**, alone and with the other modules.
+- **Everything is reviewed by a code review subagent before it is merged**: modules, script, tests and docs.
+- **Merge into `main` or push only when the user asks for it.**
+- Never edit `/etc/xdg/quickshell/caelestia` (owned by the package) or `~/.config/quickshell/caelestia` (generated, overwritten on each rebuild).
+- Modules stay independent: a module must never need another one, and each must install and uninstall on its own.
+- The repo is public and in English: code, comments, messages, docs and commits. No personal data, secrets or machine-specific paths.
+
+## Choosing an approach
+
+Use the first option that is enough:
+
+1. An existing setting in `~/.config/caelestia/shell.json`: no module needed, tell the user.
+2. New QML files in `files/`, plugged in by a one- or two-line patch. Preferred, because it survives updates best.
+3. A larger patch, only to change existing behaviour.
+
+Reuse caelestia's own components, services and config instead of rewriting them. QML import paths cannot contain hyphens, so name folders inside `files/` in lowercase without separators.
+
+## Workflow
+
+1. **Branch:** `git switch -c my-module main`.
+2. **Build the module** in `modules/my-module/`, following "Creating a module" in the README.
+3. **Test in a sandbox**, which leaves the user's config and running shell alone. First with the module alone, then with all of them (`install` without a name):
+
+   ```sh
+   sandbox=$(mktemp -d)
+   env -u WAYLAND_DISPLAY XDG_CONFIG_HOME="$sandbox" ./tweaks install my-module
+   diff -r /etc/xdg/quickshell/caelestia "$sandbox/quickshell/caelestia"
+   ```
+
+   The diff must show only the intended changes and the `.caelestia-tweaks` marker. If `tweaks` or `test.sh` changed, run `./test.sh` too, and add a test for each bug fixed.
+4. **Commit** on the branch, so the review covers a fixed state.
+5. **Review** with a subagent (see below), fix, test again and commit the fixes.
+6. **Test for real:** `./tweaks install my-module` restarts the user's shell, so ask first. `install` adds to the modules already enabled: to test alone, note `./tweaks status`, run `./tweaks remove`, install only the new module, then install the others again. Check `caelestia shell -l` for QML errors and let the user confirm the result on screen. Check that `./tweaks remove my-module` works too. Modules come from the checked-out branch, so remove an unmerged module before switching back to `main`.
+7. **Merge** into `main` when the user agrees, then delete the branch. Update the tested caelestia version in the README if it changed.
+
+## Code review
+
+Start a new subagent that has not seen the conversation. Give it the branch, the goal of the change and these instructions:
+
+- Review `git diff main...HEAD` and the code it touches. Look for real bugs, broken independence between modules, patches larger than needed, fragility across caelestia updates, and docs that don't match the behaviour.
+- Reproduce each problem when possible. Report findings from most to least serious, with file and line, a concrete scenario and a minimal fix. Separate bugs from style, and don't invent problems.
+- Read-only: don't change the repo, the user's config or the running shell. Test on a copy in a temporary folder, with `XDG_CONFIG_HOME` redirected and `WAYLAND_DISPLAY` unset.
+
+Then check the findings yourself before acting on them, fix the confirmed ones, and tell the user what was found, fixed and left out. If the fixes are substantial, run another review.
