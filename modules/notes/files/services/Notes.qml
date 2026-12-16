@@ -17,20 +17,44 @@ Singleton {
     property bool loaded
     property string error
 
+    // Pinned notes always come first.
+    function firstUnpinned(): int {
+        let i = 0;
+        while (i < notes.count && notes.get(i).pinned)
+            i++;
+        return i;
+    }
+
     function add(): void {
-        if (notes.count === 0 || notes.get(0).content) {
-            notes.insert(0, {
-                content: ""
+        const index = firstUnpinned();
+        if (index === notes.count || notes.get(index).content) {
+            notes.insert(index, {
+                content: "",
+                pinned: false
             });
             saveTimer.start();
         }
-        currentIndex = 0;
+        currentIndex = index;
     }
 
     function edit(text: string): void {
         if (notes.count === 0)
             add();
         notes.setProperty(currentIndex, "content", text);
+        saveTimer.start();
+    }
+
+    function togglePin(index: int): void {
+        const pinned = !notes.get(index).pinned;
+        const to = pinned ? 0 : firstUnpinned() - 1;
+        notes.setProperty(index, "pinned", pinned);
+        notes.move(index, to, 1);
+        if (currentIndex === index)
+            currentIndex = to;
+        else if (index < currentIndex && currentIndex <= to)
+            currentIndex--;
+        else if (to <= currentIndex && currentIndex < index)
+            currentIndex++;
         saveTimer.start();
     }
 
@@ -43,8 +67,13 @@ Singleton {
 
     function save(): void {
         const data = [];
-        for (let i = 0; i < notes.count; i++)
-            data.push(notes.get(i).content);
+        for (let i = 0; i < notes.count; i++) {
+            const note = notes.get(i);
+            data.push({
+                content: note.content,
+                pinned: note.pinned
+            });
+        }
         storage.setText(JSON.stringify(data, null, 4));
     }
 
@@ -75,13 +104,15 @@ Singleton {
         path: `${Paths.data}/notes.json`
         onLoaded: {
             try {
-                const data = JSON.parse(text());
-                if (!Array.isArray(data) || data.some(n => typeof n !== "string"))
-                    throw new Error("not a list of strings");
-                for (const content of data)
-                    notes.append({
-                        content
-                    });
+                // Plain strings are notes saved before pins existed.
+                const data = JSON.parse(text()).map(n => ({
+                            content: n.content ?? n,
+                            pinned: n.pinned === true
+                        }));
+                if (data.some(n => typeof n.content !== "string"))
+                    throw new Error("not a list of notes");
+                for (const note of data)
+                    notes.append(note);
                 root.loaded = true;
             } catch (e) {
                 fail(e);

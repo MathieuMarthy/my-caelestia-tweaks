@@ -8,9 +8,11 @@ Tested with `caelestia-shell` 2.6.0 on CachyOS. This is a personal project, with
 
 | Module | Effect |
 |---|---|
-| `notes` | adds a Notes tab to the dashboard, with several plain text notes |
+| `notes` | adds a Notes tab to the dashboard, with several Markdown notes that can be pinned |
 
-`notes` saves within a second of each change, unencrypted, in `~/.local/share/caelestia/notes.json`. Removing the module keeps this file. Stop the shell before editing it by hand, or your changes will be overwritten.
+In `notes`, the first line of a note is its title. Click the rendered note to edit it, and press Escape or the eye button to render it again.
+
+It saves within a second of each change, unencrypted, in `~/.local/share/caelestia/notes.json`. Removing the module keeps this file. Stop the shell before editing it by hand, or your changes will be overwritten.
 
 ## Install
 
