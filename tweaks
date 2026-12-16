@@ -15,10 +15,13 @@ unset TWEAKS_RESTART # or the restarted shell and its apps would inherit it
 WORK=
 STOPPED=
 
-die() { echo "tweaks: $*" >&2; exit 1; }
+die() {
+    echo "tweaks: $*" >&2
+    exit 1
+}
 
 usage() {
-    cat <<USAGE
+    cat << USAGE
 Usage: tweaks <command> [module...]
 
   install [module...]  enable modules (all by default) and restart the shell
@@ -46,20 +49,29 @@ enabled() {
 # set -e is off here (called from an if), so each step handles its own failure.
 apply_module() {
     local module=$REPO/modules/$1 trial=$WORK/trial file
-    [[ -d $module ]] || { echo "not in the repo"; return 1; }
+    [[ -d $module ]] || {
+        echo "not in the repo"
+        return 1
+    }
     [[ -d $module/files || -f $module/change.patch ]] ||
-        { echo "no files/ or change.patch"; return 1; }
+        {
+            echo "no files/ or change.patch"
+            return 1
+        }
 
-    rm -rf "$trial" && cp -r "$WORK/shell" "$trial" || return 1
+    rm -rf "$trial" && cp -R "$WORK/shell" "$trial" || return 1
     if [[ -f $module/change.patch ]]; then
         # Without GIT_CEILING_DIRECTORIES, git apply skips the patch when ~/.config is in a git repo.
         (cd "$trial" && GIT_CEILING_DIRECTORIES=$WORK git apply --whitespace=nowarn "$module/change.patch") || return 1
     fi
     if [[ -d $module/files ]]; then
         while IFS= read -r -d '' file; do
-            [[ ! -e $trial/$file && ! -L $trial/$file ]] || { echo "$file already exists"; return 1; }
+            [[ ! -e $trial/$file && ! -L $trial/$file ]] || {
+                echo "$file already exists"
+                return 1
+            }
         done < <(cd "$module/files" && find . ! -type d -printf '%P\0')
-        cp -r "$module/files/." "$trial/" || return 1
+        cp -R "$module/files/." "$trial/" || return 1
     fi
     rm -rf "$WORK/shell" && mv -T "$trial" "$WORK/shell"
 }
@@ -79,7 +91,7 @@ prepare() {
 stop_shell() {
     if [[ -z $RESTART && -e $DEST ]]; then
         echo "To see the result: caelestia shell -r -d"
-    elif [[ -z $RESTART || -z ${WAYLAND_DISPLAY:-} ]] || ! hash caelestia qs 2>/dev/null; then
+    elif [[ -z $RESTART || -z ${WAYLAND_DISPLAY:-} ]] || ! hash caelestia qs 2> /dev/null; then
         echo "Shell not restarted: log out and back in to see the result."
     else
         STOPPED=1
@@ -108,7 +120,7 @@ rebuild() {
 
     if (($#)); then
         [[ -f $SRC/shell.qml ]] || die "caelestia not found in $SRC"
-        cp -r "$SRC" "$WORK/shell"
+        cp -R "$SRC" "$WORK/shell"
         touch "$WORK/shell/$MARKER"
         for name; do
             if reason=$(apply_module "$name" 2>&1); then
@@ -140,7 +152,7 @@ rebuild() {
         # Not during a restart: caelestia is the notification server, and it is stopped.
         [[ -n $RESTART ]] ||
             DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$UID/bus} \
-            notify-send "caelestia-tweaks" "Skipped modules: ${broken[*]}" 2>/dev/null || true
+                notify-send "caelestia-tweaks" "Skipped modules: ${broken[*]}" 2> /dev/null || true
         return 1
     fi
 }
@@ -150,10 +162,13 @@ install_modules() {
     ((${#modules[@]})) || mapfile -t modules < <(available)
     ((${#modules[@]})) || die "no module in the repo"
     for name in "${modules[@]}"; do
-        available | grep -Fxq -- "$name" || die "unknown module: $name"
+        grep -Fxq -- "$name" <(available) || die "unknown module: $name"
     done
     prepare
-    mapfile -t modules < <({ enabled; printf '%s\n' "${modules[@]}"; } | LC_ALL=C sort -u)
+    mapfile -t modules < <({
+        enabled
+        printf '%s\n' "${modules[@]}"
+    } | LC_ALL=C sort -u)
     rebuild "${modules[@]}"
 }
 
@@ -162,7 +177,7 @@ remove_modules() {
     prepare
     if (($#)); then
         for name; do
-            enabled | grep -Fxq -- "$name" || die "module not enabled: $name"
+            grep -Fxq -- "$name" <(enabled) || die "module not enabled: $name"
         done
         mapfile -t modules < <(enabled | grep -Fxv -f <(printf '%s\n' "$@"))
     fi
@@ -178,7 +193,10 @@ rebuild_enabled() {
 
 status() {
     local name state
-    { available; enabled; } | LC_ALL=C sort -u | while IFS= read -r name; do
+    {
+        available
+        enabled
+    } | LC_ALL=C sort -u | while IFS= read -r name; do
         state=inactive
         if grep -Fxqs -- "$name" "$BROKEN"; then
             state=broken
@@ -191,7 +209,7 @@ status() {
 
 # pacman runs hooks as root, so switch back to the user and their HOME.
 hook() {
-    cat <<HOOK
+    cat << HOOK
 [Trigger]
 Operation = Install
 Operation = Upgrade
@@ -210,19 +228,30 @@ main() {
     local cmd=${1:-}
     shift || true
     case $cmd in
-        install|remove|update|rebuild|hook)
-            ((EUID)) || die "run this without sudo" ;;&
-        install) RESTART=1; install_modules "$@" ;;
-        remove) RESTART=1; remove_modules "$@" ;;
+        install | remove | update | rebuild | hook)
+            ((EUID)) || die "run this without sudo"
+            ;;&
+        install)
+            RESTART=1
+            install_modules "$@"
+            ;;
+        remove)
+            RESTART=1
+            remove_modules "$@"
+            ;;
         update)
             git -C "$REPO" pull --ff-only
             # The pull may have changed this script, so run the new version.
-            TWEAKS_RESTART=1 exec "$REPO/tweaks" rebuild ;;
+            TWEAKS_RESTART=1 exec "$REPO/tweaks" rebuild
+            ;;
         rebuild) rebuild_enabled ;;
         status) status ;;
         hook) hook ;;
-        ''|-h|--help|help) usage ;;
-        *) usage >&2; exit 1 ;;
+        '' | -h | --help | help) usage ;;
+        *)
+            usage >&2
+            exit 1
+            ;;
     esac
 }
 

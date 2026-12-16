@@ -27,7 +27,7 @@ Reuse caelestia's own components, services and config instead of rewriting them.
 
 1. **Branch:** `git switch -c my-module main`.
 2. **Build the module** in `modules/my-module/`, following "Creating a module" in the README.
-3. **Test in a sandbox**, which leaves the user's config and running shell alone. First with the module alone, then with all of them (`install` without a name):
+3. **Run `./dev`**, which runs all the checks in a container, with each module alone and then all of them. It leaves the user's config and running shell alone. The CI runs the same checks. Don't use the tools installed on the machine: their versions differ, and `qmlformat` may be the Qt 5 one. If `tweaks` changed, add a test in `tests/tweaks.bats` for each bug fixed. To see what a module changes:
 
    ```sh
    sandbox=$(mktemp -d)
@@ -35,7 +35,7 @@ Reuse caelestia's own components, services and config instead of rewriting them.
    diff -r /etc/xdg/quickshell/caelestia "$sandbox/quickshell/caelestia"
    ```
 
-   The diff must show only the intended changes and the `.caelestia-tweaks` marker. If `tweaks` or `test.sh` changed, run `./test.sh` too, and add a test for each bug fixed.
+   The diff must show only the intended changes and the `.caelestia-tweaks` marker.
 4. **Commit** on the branch, so the review covers a fixed state.
 5. **Review** with a subagent (see below), fix, test again and commit the fixes.
 6. **Test for real:** `./tweaks install my-module` restarts the user's shell, so ask first. `install` adds to the modules already enabled: to test alone, note `./tweaks status`, run `./tweaks remove`, install only the new module, then install the others again. Check `caelestia shell -l` for QML errors and let the user confirm the result on screen. Check that `./tweaks remove my-module` works too. Modules come from the checked-out branch, so remove an unmerged module before switching back to `main`.

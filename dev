@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Runs a command in the container that the CI uses, or all the checks without a command.
+set -euo pipefail
+
+((EUID)) || {
+    echo "dev: run this without sudo, as a user of the docker group" >&2
+    exit 1
+}
+
+cd "$(dirname "$(readlink -f "$0")")"
+echo "Preparing the container (several minutes the first time)..." >&2
+docker build -q --build-arg UID="$UID" -t caelestia-tweaks-dev - < Dockerfile > /dev/null
+
+tty=()
+[[ ! -t 0 || ! -t 1 ]] || tty=(-it)
+exec docker run --rm --init "${tty[@]}" -v "$PWD:/repo" caelestia-tweaks-dev "$@"
