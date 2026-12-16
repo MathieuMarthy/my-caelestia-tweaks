@@ -8,6 +8,7 @@ Tested with `caelestia-shell` 2.6.0 on CachyOS. This is a personal project, with
 
 | Module | Effect |
 |---|---|
+| `hourlyweather` | adds a button to the Weather tab that switches between the 7 days and the next 24 hours, with a temperature curve |
 | `notes` | adds a Notes tab to the dashboard, with several notes that can be pinned |
 
 In `notes`, type `- ` at the start of a line for a bullet, or `[] ` for a checkbox. Enter continues the list, and ends it on an empty item. The button next to the title also adds or removes a checkbox.
@@ -101,9 +102,11 @@ The checks are in `check.sh`:
 
 - `shellcheck` and `shfmt` on the scripts;
 - the tests of `tweaks`, in `tests/`;
-- for each module alone, then for all of them: the module applies, and the QML files it adds or changes have no `qmlformat` difference and no `qmllint` warning.
+- for each module alone, then for all of them: the module applies, its tests pass, and the QML files it adds or changes have no `qmlformat` difference and no `qmllint` warning.
 
-They don't start the shell, so they don't replace a look at the result on screen.
+The tests of a module are in `tests/my-module.qml`. `check.sh` copies this file into the patched caelestia and runs it with Quickshell on a virtual screen, so it can import caelestia's components and simulate the mouse. It must print `PASS` for each test that passes and exit with `Qt.exit(0)`, or another code if a test fails. An error logged by a file of a module is a failure too. `tests/hourlyweather.qml` is an example.
+
+The tests don't cover the look, Hyprland or a change in the format of the data they replace, so they don't replace a look at the result on screen.
 
 GitHub runs the same checks on each pull request and on `main`, and every week to find out when a new version of caelestia breaks a module. In a public repo, GitHub stops the weekly run after 60 days without activity: turn it back on in the Actions tab.
 
