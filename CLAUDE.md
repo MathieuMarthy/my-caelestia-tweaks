@@ -7,7 +7,7 @@ Personal UI modules for the caelestia shell (QML, run by Quickshell), managed by
 - **One branch per feature.** Never develop on `main`, which must always be installable. Several commits per branch are fine.
 - **Everything is tested before it is merged**, alone and with the other modules.
 - **Every module has automated tests** in `tests/<module>.qml`, written with the module and not after it. They run in the real caelestia, not on fake components. Cover each behaviour the user sees, how it interacts with the rest of the shell, and each bug fixed.
-- **Everything is reviewed by a code review subagent before it is merged**: modules, script, tests and docs.
+- **Everything is reviewed by a code review subagent before it is merged**: a full review for the modules and `tweaks`, a light one for the rest (see "Code review").
 - **Commits and PR titles follow [Conventional Commits](https://www.conventionalcommits.org/):** `type(scope): description`, in the imperative and starting in lowercase. The scope is the module name, as in `feat(notes): add pins`. Leave it out for the rest of the repo, as in `docs: explain the pacman hook`.
 - **Merge into `main` or push only when the user asks for it.**
 - Never edit `/etc/xdg/quickshell/caelestia` (owned by the package) or `~/.config/quickshell/caelestia` (generated, overwritten on each rebuild).
@@ -44,10 +44,17 @@ Reuse caelestia's own components, services and config instead of rewriting them.
 
 ## Code review
 
-Start a new subagent that has not seen the conversation. Give it the branch, the goal of the change and these instructions:
+Start a new subagent that has not seen the conversation. Give it the branch, the goal of the change and the instructions of one of these reviews. Keep the request to what the change can break: the cost depends on what the reviewer has to check, not on the size of the diff.
+
+**Light review**, when only tests, CI, `check.sh`, `dev`, the Dockerfile or docs changed:
+
+- Read `git diff main...HEAD`, and other files only when the diff can't be understood without them. Run nothing and change nothing.
+- Report only serious problems: a check that can pass when it should fail, a broken CI, or docs that are wrong. Give the file, the line and a minimal fix.
+
+**Full review**, when a module or `tweaks` changed. If the branch also changes other files, they get the light review's instructions:
 
 - Review `git diff main...HEAD` and the code it touches. Look for real bugs, broken independence between modules, patches larger than needed, fragility across caelestia updates, and docs that don't match the behaviour.
 - Reproduce each problem when possible. Report findings from most to least serious, with file and line, a concrete scenario and a minimal fix. Separate bugs from style, and don't invent problems.
 - Read-only: don't change the repo, the user's config or the running shell. Test on a copy in a temporary folder, with `XDG_CONFIG_HOME` redirected and `WAYLAND_DISPLAY` unset.
 
-Then check the findings yourself before acting on them, fix the confirmed ones, and tell the user what was found, fixed and left out. If the fixes are substantial, run another review.
+Then check the findings yourself before acting on them, fix the confirmed ones, and tell the user what was found, fixed and left out. If the fixes are substantial, run another review, only on the fixes.
