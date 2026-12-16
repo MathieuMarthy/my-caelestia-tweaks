@@ -1,0 +1,49 @@
+diff --git a/modules/dashboard/Content.qml b/modules/dashboard/Content.qml
+index b5abdbb..9be5137 100644
+--- a/modules/dashboard/Content.qml
++++ b/modules/dashboard/Content.qml
+@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
+ import QtQuick
+ import QtQuick.Layouts
+ import Quickshell
++import Quickshell.Wayland
+ import Caelestia
+ import Caelestia.Config
+ import Caelestia.I18n
+@@ -40,6 +41,12 @@ Item {
+                 iconName: "cloud",
+                 text: Tr.tr("Weather"),
+                 enabled: Config.dashboard.showWeather
++            },
++            {
++                component: notesComponent,
++                iconName: "edit_note",
++                text: Tr.tr("Notes"),
++                enabled: true
+             }
+         ];
+         return allTabs.filter(tab => tab.enabled);
+@@ -186,6 +193,23 @@ Item {
+                 WeatherTab {}
+             }
+ 
++            Component {
++                id: notesComponent
++
++                NotesTab {}
++            }
++
++            // The shell window gets no keyboard input by default. Only ask for it while a note is being
++            // edited, or opening the dashboard would take the keyboard from the active window.
++            // This can't be in NotesTab: unloading the tab would leave the keyboard captured.
++            Binding {
++                when: root.screenState.dashboard && ((view.currentItem as Loader)?.item as NotesTab)?.editing === true
++
++                target: root.QsWindow.window
++                property: "WlrLayershell.keyboardFocus"
++                value: WlrKeyboardFocus.Exclusive // With OnDemand, Hyprland waits for the mouse to move
++            }
++
+             Behavior on contentX {
+                 Anim {}
+             }
