@@ -21,23 +21,29 @@ check_modules() (
     XDG_CONFIG_HOME=$sandbox/config ./tweaks install "$@" || return 1
 
     code=0
+    shell=$sandbox/config/quickshell/caelestia
+    for file in "$shell"/**/*.qml; do
+        cmp -s "$file" "$SRC/${file#"$shell/"}" || echo "@${file#"$shell/"}["
+    done > "$sandbox/changed"
     while read -r module; do
-        [[ -e tests/$module.qml ]] || continue
+        [[ -e tests/$module.qml ]] || { echo "no tests for $module" && continue; }
         # In caelestia's folder, so the test can import its files, and is linted below with the module's.
-        test=$sandbox/config/quickshell/caelestia/test-$module.qml
+        test=$shell/test-$module.qml
         cp "tests/$module.qml" "$test" || return 1
+        # Errors in the files of the modules also fail, as "@path/File.qml[line]: TypeError: ...".
+        # --foreground lets Ctrl-C stop the test.
         if HOME=$sandbox/home XDG_CONFIG_HOME=$sandbox/config XDG_RUNTIME_DIR=$sandbox QT_QPA_PLATFORM=xcb \
-            timeout 120 dbus-run-session xvfb-run -a qs -p "$test" &> "$sandbox/log"; then
-            grep -F PASS "$sandbox/log"
-        else
-            cat "$sandbox/log"
-            code=1
+            timeout --foreground 120 dbus-run-session xvfb-run -a qs -p "$test" &> "$sandbox/log" &&
+            grep -F PASS "$sandbox/log" && ! grep 'Error: ' "$sandbox/log" | grep -F -f "$sandbox/changed"; then
+            continue
         fi
+        cat "$sandbox/log"
+        code=1
     done < "$sandbox/config/caelestia-tweaks/enabled"
 
     # qmllint resolves "import qs.services" from a qs/services folder with a qmldir file.
-    # Quickshell generates them when it starts, but here nothing runs.
-    mv "$sandbox/config/quickshell/caelestia" "$sandbox/qs" && cd "$sandbox/qs" || return 1
+    # Quickshell generates them in memory, so they are missing here.
+    mv "$shell" "$sandbox/qs" && cd "$sandbox/qs" || return 1
     files=()
     for file in **/*.qml; do
         dir=$(dirname "$file") name=$(basename "$file" .qml) singleton=
