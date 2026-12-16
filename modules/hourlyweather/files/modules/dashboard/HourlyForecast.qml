@@ -45,6 +45,12 @@ Flickable {
         return plotTop + (maxTemp - hour.tempC) / tempRange * plotHeight;
     }
 
+    function wheelDistance(event: var): real {
+        // On a touchpad, angleDelta is 12 times the distance in pixels.
+        const delta = event.phase === Qt.NoScrollPhase ? event.angleDelta : event.pixelDelta;
+        return Math.abs(delta.x) > Math.abs(delta.y) ? delta.x : delta.y;
+    }
+
     implicitHeight: row.implicitHeight
     contentWidth: row.implicitWidth
     contentHeight: height
@@ -187,10 +193,6 @@ Flickable {
         onPressed: event => pressX = event.x
         onPositionChanged: event => scroll(pressX - event.x)
         // Takes every wheel event, even past the ends, or the dashboard would change tab.
-        onWheel: event => {
-            // On a touchpad, angleDelta is 12 times the distance in pixels.
-            const delta = event.phase === Qt.NoScrollPhase ? event.angleDelta : event.pixelDelta;
-            scroll(-(Math.abs(delta.x) > Math.abs(delta.y) ? delta.x : delta.y));
-        }
+        onWheel: event => scroll(-root.wheelDistance(event))
     }
 }
