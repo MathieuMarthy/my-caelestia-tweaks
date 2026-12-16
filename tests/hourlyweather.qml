@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Shapes
 import QtTest
 import Quickshell
 import qs.components
@@ -39,7 +40,7 @@ ShellRoot {
         TestCase {
             id: test
 
-            readonly property int weatherTab: 3
+            readonly property int weatherTab: (dashboard.item as Content)?.dashboardTabs.findIndex(t => t.iconName === "cloud") ?? 0
             readonly property bool ready: dashboard.Window.window?.visible ?? false
 
             function find(item: Item, matches: var): Item {
@@ -59,6 +60,10 @@ ShellRoot {
 
             function strip(): HourlyForecast {
                 return find(dashboard, i => i instanceof HourlyForecast) as HourlyForecast;
+            }
+
+            function findText(text: string): Item {
+                return find(weather(), i => i.visible && i instanceof StyledText && i.text === text);
             }
 
             function clickToggle(): void {
@@ -116,18 +121,21 @@ ShellRoot {
                 setHours(0, Array.from({
                     length: 48
                 }, (_, i) => i % 12));
-                dashState.dashboardTab = weatherTab;
                 dashboard.active = true;
+                dashState.dashboardTab = weatherTab;
                 tryVerify(() => weather()?.width > 0);
                 wait(1000); // opening animations
             }
 
             function test_toggle(): void {
-                check(strip().visible, false);
+                const daily = ["7-day forecast", "Today", "Hourly"];
+                const hourly = ["Hourly forecast", "Daily", Qt.formatDateTime(new Date(), "HH:00"), "11°", "10%"];
+                const shown = () => [...daily, ...hourly].filter(text => findText(text)).join();
+                check(shown(), daily.join());
                 clickToggle();
-                check(strip().visible, true);
+                check(shown(), hourly.join());
                 clickToggle();
-                check(strip().visible, false);
+                check(shown(), daily.join());
             }
 
             function test_opens_on_days(): void {
@@ -152,8 +160,29 @@ ShellRoot {
                 const [low, high, middle] = strip().hours.map(h => strip().pointY(h));
                 check(high < middle && middle < low, true);
                 check(low - high, strip().plotHeight);
+                // Each point is above its card.
+                clickToggle();
+                check(find(strip(), i => i instanceof Shape).visible, true);
+                const label = findText(Qt.formatDateTime(strip().date(strip().hours[2]), "HH:00"));
+                const x = label.mapToItem(strip().contentItem, label.width / 2, 0).x;
+                check(Math.abs(x - strip().pointX(2)) < 1, true);
                 setHours(0, [4, 4, 4]);
                 check(/NaN|Infinity/.test(strip().curve), false);
+            }
+
+            function dashboardView(item: Item): Flickable {
+                return item as Flickable ?? dashboardView(item.parent);
+            }
+
+            // Checks that the dashboard doesn't move at all, because whether the tab changes depends on timing.
+            function wheelInPlace(delta: int): void {
+                const view = dashboardView(strip().parent);
+                const x = view.contentX;
+                for (let i = 0; i < 20; i++) {
+                    mouseWheel(strip(), 100, 150, delta, 0);
+                    wait(16);
+                    check(view.contentX, x);
+                }
             }
 
             function test_scroll_keeps_tab(): void {
@@ -162,8 +191,8 @@ ShellRoot {
                 const scrolls = [];
                 scrolls.push([0, () => mouseDrag(strip(), 100, 150, 400, 0)]);
                 scrolls.push([end, () => mouseDrag(strip(), 600, 150, -400, 0)]);
-                scrolls.push([0, () => mouseWheel(strip(), 100, 150, 240, 0)]);
-                scrolls.push([end, () => mouseWheel(strip(), 100, 150, -240, 0)]);
+                scrolls.push([0, () => wheelInPlace(120)]);
+                scrolls.push([end, () => wheelInPlace(-120)]);
                 for (const [x, scroll] of scrolls) {
                     strip().contentX = x;
                     scroll();
