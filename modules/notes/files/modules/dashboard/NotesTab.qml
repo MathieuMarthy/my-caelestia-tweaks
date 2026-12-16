@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates
 import Quickshell
-import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components
@@ -17,22 +16,58 @@ import qs.utils
 Item {
     id: root
 
-    readonly property alias editing: editor.focus
+    readonly property bool editing: title.focus || editor.focus
 
-    // Puts the cursor near the given point of the rendered note, without making the text jump.
-    // The position is only approximate, as Markdown doesn't have the same height once rendered.
-    function edit(x: real, y: real): void {
-        const progress = y / Math.max(1, preview.implicitHeight);
-        const viewY = y - previewView.contentY;
-        editor.forceActiveFocus();
-        editor.cursorPosition = editor.positionAt(x, progress * editor.contentHeight);
-        editorView.contentY = CUtils.clamp(editor.cursorRectangle.y - viewY, 0, Math.max(0, editorView.contentHeight - editorView.height));
+    function lineStart(position: int): int {
+        return editor.text.slice(0, position).lastIndexOf("\n") + 1;
     }
 
-    function render(): void {
-        const progress = editorView.contentY / Math.max(1, editor.contentHeight);
-        editor.focus = false;
-        previewView.contentY = CUtils.clamp(progress * preview.implicitHeight, 0, Math.max(0, preview.implicitHeight - previewView.height));
+    // Turns "- " into a bullet and "[] " into a box, when typed at the start of a line.
+    function startItem(): bool {
+        const start = lineStart(editor.cursorPosition);
+        const typed = editor.text.slice(start, editor.cursorPosition);
+        if (!/^(-|(• )?\[ ?\])$/.test(typed))
+            return false;
+        editor.remove(start, editor.cursorPosition);
+        editor.insert(start, typed === "-" ? "• " : "☐ ");
+        return true;
+    }
+
+    // Enter adds an item after the current one, or ends the list if the current one is empty.
+    function continueItem(): bool {
+        const start = lineStart(editor.cursorPosition);
+        const line = editor.text.slice(start).split("\n")[0];
+        if (!/^[•☐☑] /.test(line) || editor.cursorPosition < start + 2)
+            return false;
+        if (line.slice(2).trim())
+            editor.insert(editor.cursorPosition, line[0] === "•" ? "\n• " : "\n☐ ");
+        else
+            editor.remove(start, start + line.length);
+        return true;
+    }
+
+    // Adds a box to the current line or removes it. If the text isn't being edited, adds one at the end.
+    function toggleBox(): void {
+        if (!editor.focus) {
+            editor.cursorPosition = editor.length;
+            if (editor.length > lineStart(editor.length))
+                editor.insert(editor.length, "\n");
+            editor.forceActiveFocus();
+        }
+        const start = lineStart(editor.cursorPosition);
+        const hadBox = /^[☐☑] /.test(editor.text.slice(start));
+        if (/^[•☐☑] /.test(editor.text.slice(start)))
+            editor.remove(start, start + 2);
+        if (!hadBox)
+            editor.insert(start, "☐ ");
+    }
+
+    // Position of the box at the given point, or -1.
+    function boxAt(x: real, y: real): int {
+        const start = lineStart(editor.positionAt(x, y));
+        const left = editor.positionToRectangle(start);
+        const right = editor.positionToRectangle(start + 1);
+        return /^[☐☑] /.test(editor.text.slice(start)) && x <= right.x && y >= left.y && y < left.y + left.height ? start : -1;
     }
 
     implicitWidth: 840
@@ -71,7 +106,7 @@ Item {
                     onClicked: {
                         Notes.add();
                         list.positionViewAtIndex(Notes.currentIndex, ListView.Contain);
-                        root.edit(0, 0);
+                        title.forceActiveFocus();
                     }
                 }
 
@@ -128,99 +163,122 @@ Item {
                 radius: Tokens.rounding.large
                 color: Colours.tPalette.m3surfaceContainer
 
-                StyledFlickable {
-                    id: editorView
-
+                ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: Tokens.padding.large
-                    anchors.rightMargin: modeButton.width + Tokens.padding.small * 2
-                    opacity: previewView.visible ? 0 : 1 // An item that isn't visible can't take the focus
-                    clip: true
-                    flickableDirection: Flickable.VerticalFlick
+                    spacing: Tokens.spacing.small
 
-                    ScrollBar.vertical: StyledScrollBar {
-                        flickable: editorView
-                    }
+                    RowLayout {
+                        Layout.fillWidth: true
 
-                    TextArea.flickable: TextArea {
-                        id: editor
+                        TextFieldBase {
+                            id: title
 
-                        implicitHeight: contentHeight // Not set by the template, and the view needs it to scroll
-                        text: Notes.currentText
-                        textFormat: TextEdit.PlainText
-                        wrapMode: TextEdit.Wrap
-                        color: Colours.palette.m3onSurface
-                        selectionColor: Qt.alpha(Colours.palette.m3primary, 0.4)
-                        selectedTextColor: color
-                        font: Tokens.font.body.small
-                        renderType: TextEdit.NativeRendering
+                            Layout.fillWidth: true
+                            clip: true
+                            text: Notes.currentTitle
+                            font: Tokens.font.body.builders.large.weight(Font.Medium).build()
 
-                        Keys.onEscapePressed: root.render()
-                        // Give the keyboard back when the launcher or the session menu takes over.
-                        onActiveFocusChanged: {
-                            if (!activeFocus && Window.active)
-                                focus = false;
-                        }
-                        onTextChanged: {
-                            if (text !== Notes.currentText)
-                                Notes.edit(text);
+                            Keys.onEscapePressed: focus = false
+                            onAccepted: editor.forceActiveFocus()
+                            // Give the keyboard back when the launcher or the session menu takes over.
+                            onActiveFocusChanged: {
+                                if (!activeFocus && Window.active)
+                                    focus = false;
+                            }
+                            onTextEdited: Notes.edit("title", text)
+
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: Notes.loaded && !title.text && !title.preeditText
+                                text: Tr.tr("Title")
+                                color: Colours.palette.m3onSurfaceVariant
+                                font: title.font
+                            }
                         }
 
-                        StyledText {
-                            visible: Notes.loaded && !editor.text && !editor.preeditText
-                            text: Tr.tr("Write a note...")
-                            color: Colours.palette.m3onSurfaceVariant
+                        IconButton {
+                            type: IconButton.Text
+                            disabled: !Notes.loaded
+                            icon: "checklist"
+                            onClicked: root.toggleBox()
                         }
                     }
-                }
 
-                StyledFlickable {
-                    id: previewView
+                    StyledFlickable {
+                        id: editorView
 
-                    anchors.fill: editorView
-                    visible: !editor.focus && Notes.currentText.trim()
-                    clip: true
-                    flickableDirection: Flickable.VerticalFlick
-                    contentHeight: preview.implicitHeight
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        flickableDirection: Flickable.VerticalFlick
 
-                    ScrollBar.vertical: StyledScrollBar {
-                        flickable: previewView
-                    }
-
-                    MouseArea {
-                        width: previewView.width
-                        height: Math.max(previewView.height, preview.implicitHeight)
-                        cursorShape: preview.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor
-                        onClicked: event => root.edit(event.x, event.y)
-
-                        StyledText {
-                            id: preview
-
-                            width: parent.width
-                            // A zero-width space after "<" keeps text like "<user>" from being hidden as an HTML tag.
-                            // Markdown joins lines unless they end with two spaces.
-                            text: previewView.visible ? Notes.currentText.replace(/<(?!https?:)/g, "<\u200b").replace(/\n/g, "  \n") : ""
-                            textFormat: Text.MarkdownText
-                            wrapMode: Text.Wrap
-                            onLinkActivated: link => Qt.openUrlExternally(link)
+                        ScrollBar.vertical: StyledScrollBar {
+                            flickable: editorView
                         }
-                    }
-                }
 
-                IconButton {
-                    id: modeButton
+                        TextArea.flickable: TextArea {
+                            id: editor
 
-                    anchors.top: parent.top
-                    anchors.right: parent.right
-                    anchors.margins: Tokens.padding.small
-                    visible: Notes.currentText.trim()
-                    type: IconButton.Text
-                    icon: editor.focus ? "visibility" : "edit"
-                    onClicked: {
-                        if (editor.focus)
-                            root.render();
-                        else
-                            root.edit(previewView.width, previewView.contentY + previewView.height);
+                            implicitHeight: contentHeight // Not set by the template, and the view needs it to scroll
+                            rightPadding: Tokens.padding.small // Room for the scroll bar
+                            text: Notes.currentText
+                            textFormat: TextEdit.PlainText
+                            wrapMode: TextEdit.Wrap
+                            color: Colours.palette.m3onSurface
+                            selectionColor: Qt.alpha(Colours.palette.m3primary, 0.4)
+                            selectedTextColor: color
+                            font: Tokens.font.body.small
+                            renderType: TextEdit.NativeRendering
+
+                            Keys.onEscapePressed: focus = false
+                            Keys.onPressed: event => {
+                                if (selectedText)
+                                    return;
+                                // AltGr, needed for "]" on some layouts, turns the space into a non-breaking one.
+                                if (event.text === " " || event.text === "\u00a0")
+                                    event.accepted = root.startItem();
+                                else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier))
+                                    event.accepted = root.continueItem();
+                            }
+                            onActiveFocusChanged: {
+                                if (!activeFocus && Window.active)
+                                    focus = false;
+                            }
+                            onTextChanged: {
+                                if (text !== Notes.currentText)
+                                    Notes.edit("content", text);
+                            }
+
+                            StyledText {
+                                visible: Notes.loaded && !editor.text && !editor.preeditText
+                                text: Tr.tr("Write a note...")
+                                color: Colours.palette.m3onSurfaceVariant
+                            }
+
+                            // Only takes clicks on boxes, so checking one doesn't start editing.
+                            MouseArea {
+                                property int box
+
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: containsMouse && root.boxAt(mouseX, mouseY) >= 0 ? Qt.PointingHandCursor : Qt.IBeamCursor
+                                preventStealing: true // Or dragging from a box would switch tabs
+                                onPressed: event => {
+                                    box = root.boxAt(event.x, event.y);
+                                    event.accepted = box >= 0;
+                                }
+                                onClicked: event => {
+                                    if (root.boxAt(event.x, event.y) !== box)
+                                        return;
+                                    const checked = editor.text[box] === "☑";
+                                    const scroll = editorView.contentY;
+                                    editor.remove(box, box + 1);
+                                    editor.insert(box, checked ? "☐" : "☑");
+                                    editorView.contentY = scroll; // Editing scrolls to the cursor, which may be far away
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -231,6 +289,7 @@ Item {
         id: row
 
         required property int index
+        required property string title
         required property string content
         required property bool pinned
         property bool confirming
@@ -243,8 +302,8 @@ Item {
         StateLayer {
             onClicked: {
                 Notes.currentIndex = row.index;
-                editor.focus = false;
-                previewView.contentY = 0;
+                editor.forceActiveFocus();
+                editor.cursorPosition = editor.length;
             }
         }
 
@@ -262,7 +321,7 @@ Item {
 
             StyledText {
                 Layout.fillWidth: true
-                text: row.confirming ? Tr.tr("Delete?") : row.content.trim().split("\n")[0].replace(/^(#+|>|[-*+]( \[[ x]\])?) /, "") || Tr.tr("Empty note")
+                text: row.confirming ? Tr.tr("Delete?") : row.title.trim() || row.content.trim().split("\n")[0] || Tr.tr("Empty note")
                 color: row.confirming ? Colours.palette.m3error : Colours.palette.m3onSurface
                 elide: Text.ElideRight
             }
@@ -281,11 +340,7 @@ Item {
                 type: IconButton.Text
                 icon: "check"
                 inactiveOnColour: Colours.palette.m3error
-                onClicked: {
-                    if (row.index === Notes.currentIndex)
-                        previewView.contentY = 0;
-                    Notes.remove(row.index);
-                }
+                onClicked: Notes.remove(row.index)
             }
 
             // Cancel takes the place of delete, so a double click never deletes a note.
@@ -293,7 +348,7 @@ Item {
                 type: IconButton.Text
                 icon: row.confirming ? "close" : "delete"
                 onClicked: {
-                    if (row.confirming || row.content.trim())
+                    if (row.confirming || row.title.trim() || row.content.trim())
                         row.confirming = !row.confirming;
                     else
                         Notes.remove(row.index);

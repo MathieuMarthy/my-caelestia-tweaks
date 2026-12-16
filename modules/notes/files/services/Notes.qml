@@ -12,6 +12,7 @@ Singleton {
 
     readonly property alias notes: notes
     property int currentIndex
+    readonly property string currentTitle: currentIndex < notes.count ? notes.get(currentIndex).title : ""
     readonly property string currentText: currentIndex < notes.count ? notes.get(currentIndex).content : ""
 
     property bool loaded
@@ -27,8 +28,9 @@ Singleton {
 
     function add(): void {
         const index = firstUnpinned();
-        if (index === notes.count || notes.get(index).content) {
+        if (index === notes.count || notes.get(index).title || notes.get(index).content) {
             notes.insert(index, {
+                title: "",
                 content: "",
                 pinned: false
             });
@@ -37,10 +39,11 @@ Singleton {
         currentIndex = index;
     }
 
-    function edit(text: string): void {
+    // field: "title" or "content"
+    function edit(field: string, text: string): void {
         if (notes.count === 0)
             add();
-        notes.setProperty(currentIndex, "content", text);
+        notes.setProperty(currentIndex, field, text);
         saveTimer.start();
     }
 
@@ -73,6 +76,7 @@ Singleton {
         for (let i = 0; i < notes.count; i++) {
             const note = notes.get(i);
             data.push({
+                title: note.title,
                 content: note.content,
                 pinned: note.pinned
             });
@@ -107,12 +111,13 @@ Singleton {
         path: `${Paths.data}/notes.json`
         onLoaded: {
             try {
-                // Plain strings are notes saved before pins existed.
+                // Notes saved before titles existed don't have one.
                 const data = JSON.parse(text()).map(n => ({
-                            content: n.content ?? n,
+                            title: n.title ?? "",
+                            content: n.content,
                             pinned: n.pinned === true
                         }));
-                if (data.some(n => typeof n.content !== "string"))
+                if (data.some(n => typeof n.title !== "string" || typeof n.content !== "string"))
                     throw new Error("not a list of notes");
                 // Not sort(), which isn't stable here.
                 for (const note of [...data.filter(n => n.pinned), ...data.filter(n => !n.pinned)])
