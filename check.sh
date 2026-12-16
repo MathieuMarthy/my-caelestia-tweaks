@@ -12,13 +12,28 @@ check() { # title, command
     "${@:2}" || failed+=("$1")
 }
 
-# Installs modules in a temporary folder, then checks the QML files they add or change.
+# Installs modules in a temporary folder, runs their tests, then checks the QML files they add or change.
 # The other files are not checked: caelestia has warnings of its own.
 # set -e is off here (called before ||), so each step handles its own failure.
 check_modules() (
     sandbox=$(mktemp -d)
     trap 'rm -rf "$sandbox"' EXIT
     XDG_CONFIG_HOME=$sandbox/config ./tweaks install "$@" || return 1
+
+    code=0
+    while read -r module; do
+        [[ -e tests/$module.qml ]] || continue
+        # In caelestia's folder, so the test can import its files, and is linted below with the module's.
+        test=$sandbox/config/quickshell/caelestia/test-$module.qml
+        cp "tests/$module.qml" "$test" || return 1
+        if HOME=$sandbox/home XDG_CONFIG_HOME=$sandbox/config XDG_RUNTIME_DIR=$sandbox QT_QPA_PLATFORM=xcb \
+            timeout 120 dbus-run-session xvfb-run -a qs -p "$test" &> "$sandbox/log"; then
+            grep -F PASS "$sandbox/log"
+        else
+            cat "$sandbox/log"
+            code=1
+        fi
+    done < "$sandbox/config/caelestia-tweaks/enabled"
 
     # qmllint resolves "import qs.services" from a qs/services folder with a qmldir file.
     # Quickshell generates them when it starts, but here nothing runs.
@@ -32,9 +47,8 @@ check_modules() (
         [[ $name != [A-Z]* ]] || echo "$singleton$name 1.0 $name.qml" >> "$dir/qmldir"
         cmp -s "$file" "$SRC/$file" || files+=("$file")
     done
-    ((${#files[@]})) || return 0
+    ((${#files[@]})) || return "$code"
 
-    code=0
     for file in "${files[@]}"; do
         qmlformat "$file" | diff -u --label "$file" --label "$file (formatted)" "$file" - || code=1
     done

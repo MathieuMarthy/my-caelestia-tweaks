@@ -102,9 +102,11 @@ The checks are in `check.sh`:
 
 - `shellcheck` and `shfmt` on the scripts;
 - the tests of `tweaks`, in `tests/`;
-- for each module alone, then for all of them: the module applies, and the QML files it adds or changes have no `qmlformat` difference and no `qmllint` warning.
+- for each module alone, then for all of them: the module applies, its tests pass, and the QML files it adds or changes have no `qmlformat` difference and no `qmllint` warning.
 
-They don't start the shell, so they don't replace a look at the result on screen.
+The tests of a module are in `tests/my-module.qml`. `check.sh` copies this file into the patched caelestia and runs it with Quickshell on a virtual screen, so it can import caelestia's components and simulate the mouse. It must exit with `Qt.exit(0)`, or another code if a test fails. `tests/hourlyweather.qml` is an example.
+
+The tests don't cover the look or Hyprland, so they don't replace a look at the result on screen.
 
 GitHub runs the same checks on each pull request and on `main`, and every week to find out when a new version of caelestia breaks a module. In a public repo, GitHub stops the weekly run after 60 days without activity: turn it back on in the Actions tab.
 
