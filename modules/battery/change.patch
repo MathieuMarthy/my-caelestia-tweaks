@@ -1,0 +1,40 @@
+diff --git a/modules/bar/popouts/Battery.qml b/modules/bar/popouts/Battery.qml
+index c5c6ddb..b529563 100644
+--- a/modules/bar/popouts/Battery.qml
++++ b/modules/bar/popouts/Battery.qml
+@@ -6,6 +6,7 @@ import Caelestia.Config
+ import Caelestia.I18n
+ import qs.components
+ import qs.services
++import qs.modules.dashboard.performance
+ 
+ Column {
+     id: root
+@@ -53,7 +54,14 @@ Column {
+     spacing: Tokens.spacing.medium
+     width: Tokens.sizes.bar.batteryWidth
+ 
++    BatteryCard {
++        width: parent.width
++        horizontal: true
++        visible: UPower.displayDevice.isLaptopBattery
++    }
++
+     StyledText {
++        visible: !UPower.displayDevice.isLaptopBattery
+         text: UPower.displayDevice.isLaptopBattery ? Tr.trCtx("Remaining: %1%", "battery remaining").arg(Math.round(UPower.displayDevice.percentage * 100)) : Tr.tr("No battery detected")
+     }
+ 
+diff --git a/modules/dashboard/Performance.qml b/modules/dashboard/Performance.qml
+index f87323a..b852a80 100644
+--- a/modules/dashboard/Performance.qml
++++ b/modules/dashboard/Performance.qml
+@@ -135,7 +135,7 @@ Item {
+         WrappedLoader {
+             Layout.fillWidth: false
+             active: UPower.displayDevice.isLaptopBattery && Config.dashboard.performance.showBattery
+-            sourceComponent: BatteryTank {}
++            sourceComponent: BatteryCard {}
+         }
+     }
+ 
