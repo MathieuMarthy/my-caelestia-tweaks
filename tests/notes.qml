@@ -163,6 +163,7 @@ ShellRoot {
             // QtTest's own runner prints nothing outside qmltestrunner, which can't load caelestia.
             function run(): void {
                 let failed = 0;
+                Weather.ipApiBlockedUntil = Infinity; // no request
                 dashboard.Window.window.requestActivate(); // the notes only give up the focus in an active window
                 tryVerify(() => dashboard.Window.active);
                 for (const name in test) {
@@ -259,6 +260,15 @@ ShellRoot {
                 }
             }
 
+            function test_click_box_keeps_selection(): void {
+                setNotes(["", "☐ a\nbcd"]);
+                mouseClick(editor(), 300, 5);
+                editor().select(4, 6);
+                clickBox(0);
+                check(editor().text, "☑ a\nbcd");
+                check(editor().selectedText, "bc");
+            }
+
             function test_undo(): void {
                 setNotes(["", "☐ a"]);
                 mouseClick(editor(), 300, 5);
@@ -274,6 +284,11 @@ ShellRoot {
                 setNotes(["", "• a"]);
                 mouseClick(button(tab(), "checklist"));
                 check(editor().text, "☐ a");
+                undo();
+                check(editor().text, "• a");
+                keyClick(Qt.Key_Escape);
+                mouseClick(button(tab(), "checklist")); // on a new line
+                check(editor().text, "• a\n☐ ");
                 undo();
                 check(editor().text, "• a");
             }

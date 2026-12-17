@@ -22,12 +22,14 @@ Item {
         return editor.text.slice(0, position).lastIndexOf("\n") + 1;
     }
 
-    // Unlike remove() then insert(), this is a single step to undo. The cursor stays on the same text.
+    // Unlike remove() then insert(), this is a single step to undo. The cursor and the selection stay on the same text.
     function replace(start: int, end: int, text: string): void {
-        const cursor = editor.cursorPosition;
+        const moved = p => p < end ? Math.min(p, start + text.length) : p + text.length - (end - start);
+        const from = moved(editor.selectionStart);
+        const to = moved(editor.selectionEnd);
         editor.select(start, end);
         editor.cursorSelection.text = text;
-        editor.cursorPosition = cursor < end ? Math.min(cursor, start + text.length) : cursor + text.length - (end - start);
+        editor.select(from, to);
     }
 
     // Turns "- " into a bullet and "[] " into a box, when typed at the start of a line.
@@ -57,9 +59,9 @@ Item {
     function toggleBox(): void {
         if (!editor.focus) {
             editor.cursorPosition = editor.length;
-            if (editor.length > lineStart(editor.length))
-                editor.insert(editor.length, "\n");
+            replace(editor.length, editor.length, editor.length > lineStart(editor.length) ? "\n☐ " : "☐ ");
             editor.forceActiveFocus();
+            return;
         }
         const start = lineStart(editor.cursorPosition);
         const line = editor.text.slice(start);
