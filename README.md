@@ -8,6 +8,7 @@ Tested with `caelestia-shell` 2.6.0 on CachyOS. This is a personal project, with
 
 | Module | Effect |
 |---|---|
+| `battery` | shows the battery level as a filled card in the bar popout. This card and the one in the Performance tab turn green while plugged in, with a moving shine while charging |
 | `hourlyweather` | adds a button to the Weather tab that switches between the 7 days and the next 24 hours, with a temperature curve. The hourly forecast, also on the lock screen, starts at the right hour when the location is in another time zone |
 | `notes` | adds a Notes tab to the dashboard, with several notes that can be pinned |
 
