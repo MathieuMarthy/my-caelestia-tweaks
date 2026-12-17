@@ -16,8 +16,9 @@ Singleton {
     readonly property string keyPath: `${Paths.config}/gemini-api-key`
     property bool hasKey
 
-    property string model: "gemini-flash-latest"
-    property string level: "medium" // thinking level: low, medium or high, which most models accept
+    // Saved, so they are kept when the shell restarts.
+    property alias model: settings.model
+    property alias level: settings.level
     property var models: [] // [{id, name}], text models that can think, from the API
 
     readonly property alias messages: messages // {role: "user" or "model", text, images: data URLs, one per line, done}
@@ -292,6 +293,19 @@ Singleton {
                 if (mime && data)
                     root.attach(mime.trim(), data.trim());
             }
+        }
+    }
+
+    FileView {
+        path: `${Paths.state}/gemini.json`
+        printErrors: false
+        onAdapterUpdated: writeAdapter()
+
+        JsonAdapter {
+            id: settings
+
+            property string model: "gemini-flash-latest"
+            property string level: "medium" // thinking level: low, medium or high, which most models accept
         }
     }
 

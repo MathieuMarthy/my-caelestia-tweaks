@@ -375,16 +375,16 @@ Item {
         width: ListView.view.width
         implicitHeight: user ? userColumn.implicitHeight : modelRow.implicitHeight
 
-        ColumnLayout {
+        // Not a layout: one sized by its contents and limiting their width was 0 wide, so the questions didn't show.
+        Column {
             id: userColumn
 
             anchors.right: parent.right
-            width: Math.min(implicitWidth, parent.width * 0.75)
             visible: message.user
             spacing: Tokens.spacing.small
 
-            RowLayout {
-                Layout.alignment: Qt.AlignRight
+            Row {
+                anchors.right: parent.right
                 visible: message.images
                 spacing: Tokens.spacing.small
 
@@ -400,11 +400,10 @@ Item {
             }
 
             StyledRect {
-                Layout.alignment: Qt.AlignRight
-                Layout.maximumWidth: userColumn.width
+                anchors.right: parent.right
                 visible: message.text
-                implicitWidth: userText.implicitWidth + Tokens.padding.large * 2
-                implicitHeight: userText.implicitHeight + Tokens.padding.small * 2
+                width: Math.min(userText.implicitWidth, message.width * 0.75) + Tokens.padding.large * 2 // wraps past 3/4
+                height: userText.height + Tokens.padding.small * 2
                 radius: Tokens.rounding.large
                 bottomRightRadius: Tokens.rounding.extraSmall
                 color: Colours.palette.m3primaryContainer
@@ -412,11 +411,9 @@ Item {
                 StyledText {
                     id: userText
 
-                    anchors.fill: parent
-                    anchors.leftMargin: Tokens.padding.large
-                    anchors.rightMargin: Tokens.padding.large
-                    anchors.topMargin: Tokens.padding.small
-                    anchors.bottomMargin: Tokens.padding.small
+                    x: Tokens.padding.large
+                    y: Tokens.padding.small
+                    width: parent.width - Tokens.padding.large * 2
                     text: message.text
                     color: Colours.palette.m3onPrimaryContainer
                     wrapMode: Text.Wrap

@@ -107,7 +107,7 @@ ShellRoot {
 
             function read(name: string): string {
                 const file = fileComponent.createObject(test, {
-                    path: `${dir}/${name}`
+                    path: name.startsWith("/") ? name : `${dir}/${name}`
                 }) as FileView;
                 const text = file.text();
                 file.destroy();
@@ -283,7 +283,9 @@ esac
             function test_send(): void {
                 ask("Hi");
                 check(Gemini.messages.count, 2);
-                check(!!findText(tab(), "Hi"), true);
+                const question = findText(tab(), "Hi");
+                check(question.width > 0 && question.height > 0, true); // was 0 wide
+                check(question.mapToItem(tab(), question.width, 0).x > tab().width * 0.9, true); // on the right
                 tryVerify(() => find(tab(), i => i.visible && i instanceof StyledText && i.textFormat === Text.MarkdownText && i.text === "Hello **world**"));
                 check(input().text, "");
                 check(JSON.stringify(body()), JSON.stringify({
@@ -330,6 +332,15 @@ esac
                     }
                 ]));
                 check(contents[2].parts[0].text, "And then?");
+            }
+
+            // A long question wraps at three quarters of the width.
+            function test_long_question(): void {
+                const text = "word ".repeat(100).trim();
+                ask(text);
+                const question = findText(tab(), text);
+                check(question.width > tab().width / 2 && question.width <= tab().width * 0.75, true);
+                check(question.height > question.font.pixelSize * 2, true);
             }
 
             function test_new_line(): void {
@@ -576,6 +587,23 @@ esac
                 // The input works again.
                 ask("Hi");
                 check(Gemini.messages.count, 2);
+            }
+
+            // Kept when the shell restarts.
+            function test_saved_choices(): void {
+                choose("Thinking: Medium", "High");
+                choose("Gemini Flash Latest", "Gemini 9 Pro");
+                tryVerify(() => {
+                    const saved = JSON.parse(read(`${Paths.state}/gemini.json`) || "{}");
+                    return saved.model === "gemini-9-pro" && saved.level === "high";
+                });
+                // A second service, which loads the file as when the shell starts.
+                const service = Qt.createComponent("services/Gemini.qml").createObject(test, {
+                    curl: Gemini.curl
+                });
+                tryVerify(() => service.model === "gemini-9-pro");
+                check(service.level, "high");
+                service.destroy();
             }
 
             function test_thinking_level(): void {
