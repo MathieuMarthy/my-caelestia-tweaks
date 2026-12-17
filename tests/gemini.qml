@@ -208,8 +208,7 @@ exit "$(cat "$d/code")"
                         {
                             name: "models/gemini-old",
                             displayName: "Gemini Old",
-                            supportedGenerationMethods: ["generateContent"],
-                            thinking: false
+                            supportedGenerationMethods: ["generateContent"]
                         },
                         {
                             name: "models/gemini-embedding-9",
@@ -459,9 +458,18 @@ exit "$(cat "$d/code")"
             }
 
             function test_large_image(): void {
-                Gemini.attach("image/png", "A".repeat(21e6));
-                check(Gemini.error, "This image is too large, the limit is 15 MB.");
+                Gemini.attach("image/png", "A".repeat(19e6));
+                check(Gemini.error, "This image is too large, the limit is 13 MB.");
                 check(Gemini.attachments.length, 0);
+                // Each one fits, but not the whole chat, which is sent each time.
+                Gemini.attach("image/png", "A".repeat(10e6));
+                ask("Hi");
+                Gemini.attach("image/png", "A".repeat(10e6));
+                mouseClick(input());
+                keyClick(Qt.Key_Return);
+                check(Gemini.error, "Too many images in this chat for Gemini. Start a new chat.");
+                check(Gemini.messages.count, 2);
+                check(Gemini.attachments.length, 1);
             }
 
             // Without the models for images or embeddings, nor those that can't think.
@@ -512,8 +520,10 @@ exit "$(cat "$d/code")"
             }
 
             // Rich text would load the images of a reply, and so send data to any address.
+            // Rich text would load the images of a reply, and so send data to any address. The last two
+            // look like code to a simple parser, but not to Markdown.
             function test_no_images_in_reply(): void {
-                const text = "<img src=\"https://example.com/a\"> ![a](https://example.com/b) `Vec<i32>`\n```\n<b>\n```";
+                const text = "<img src=\"https://example.com/a\"> ![a](https://example.com/b) `Vec<i32>` \\`![c](https://example.com/c)`\n````\n```\n![d](https://example.com/d)\n````";
                 setReply(`data: ${JSON.stringify({
                     candidates: [
                         {
@@ -528,8 +538,9 @@ exit "$(cat "$d/code")"
                     ]
                 })}`);
                 ask("Hi");
-                const shown = find(tab(), i => i.visible && i instanceof StyledText && i.textFormat === Text.MarkdownText) as StyledText;
-                check(shown.text, "&lt;img src=\"https://example.com/a\"> !\\[a](https://example.com/b) `Vec<i32>`\n```\n<b>\n```");
+                const shown = (find(tab(), i => i.visible && i instanceof StyledText && i.textFormat === Text.MarkdownText) as StyledText).text;
+                check(/!\[|<[a-z/!?]/i.test(shown), false);
+                check(shown.replace(/\u200b/g, ""), text); // otherwise the same
                 check(Gemini.messages.get(1).text, text); // copied as it is
             }
 

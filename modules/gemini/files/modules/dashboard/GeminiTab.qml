@@ -23,9 +23,9 @@ Item {
         })
 
     // Markdown is shown as rich text, which would load the images of a reply, and so could send data to any address.
-    // Outside code, "<" and "![" are escaped, so neither HTML nor images get through.
+    // A zero-width space breaks every "![" and "<", even in code, as telling code apart like Markdown does is error-prone.
     function safeMarkdown(text: string): string {
-        return text.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/).map((part, i) => i % 2 ? part : part.replace(/</g, "&lt;").replace(/!\[/g, "!\\[")).join("");
+        return text.replace(/!\[/g, "!\u200b[").replace(/</g, "<\u200b");
     }
 
     function send(): void {
@@ -455,7 +455,10 @@ Item {
                     textFormat: Text.MarkdownText
                     color: Colours.palette.m3onSurface
                     wrapMode: Text.Wrap
-                    onLinkActivated: link => Qt.openUrlExternally(link)
+                    onLinkActivated: link => {
+                        if (/^https?:\/\//.test(link))
+                            Qt.openUrlExternally(link);
+                    }
                 }
 
                 IconButton {

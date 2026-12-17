@@ -49,6 +49,15 @@ Singleton {
         text = text.trim();
         if (busy || !hasKey || (!text && !attachments.length))
             return;
+        // The whole chat is sent each time, images included, in at most 20 MB.
+        let size = attachments.reduce((sum, a) => sum + a.data.length, 0);
+        for (const content of history)
+            for (const part of content.parts)
+                size += part.inline_data?.data.length ?? 0;
+        if (size > 18e6) {
+            error = Tr.tr("Too many images in this chat for Gemini. Start a new chat.");
+            return;
+        }
         const parts = attachments.map(a => ({
                     inline_data: {
                         mime_type: a.mime,
@@ -104,12 +113,15 @@ Singleton {
         read(["file", "-b", "--mime-type", "--", path], ["base64", "-w0", "--", path]);
     }
 
+    // Only when there is no text, as some apps copy an image of the text with it.
     function paste(): void {
-        read(["sh", "-c", "t=$(wl-paste --list-types | grep -m1 '^image/') && echo \"$t\" && wl-paste --type \"$t\" | base64 -w0"]);
+        read(["sh", "-c", "types=$(wl-paste --list-types) && ! echo \"$types\" | grep -q '^text/plain' && t=$(echo \"$types\" | grep -m1 '^image/') && echo \"$t\" && wl-paste --type \"$t\" | base64 -w0"]);
     }
 
     // Runs the commands, which print the MIME type and the base64 data of an image, and attaches it.
     function read(...commands): void {
+        if (reader.running) // still reading the previous image
+            return;
         reader.command = ["sh", "-c", commands.map(c => c.map(a => `'${a.replace(/'/g, "'\\''")}'`).join(" ")).join(" && ")];
         reader.running = true;
     }
@@ -117,8 +129,8 @@ Singleton {
     function attach(mime: string, data: string): void {
         if (!["image/png", "image/jpeg", "image/webp", "image/heic", "image/heif"].includes(mime))
             error = Tr.tr("Unsupported image type: %1").arg(mime);
-        else if (data.length * 3 / 4 > 15e6) // the whole request is limited to 20 MB
-            error = Tr.tr("This image is too large, the limit is 15 MB.");
+        else if (data.length > 18e6) // in base64, a third larger, in a request limited to 20 MB
+            error = Tr.tr("This image is too large, the limit is 13 MB.");
         else {
             attachments = [...attachments,
                 {
@@ -259,7 +271,7 @@ Singleton {
             onStreamFinished: {
                 try {
                     // Leaves out the models for images, speech or embeddings.
-                    root.models = JSON.parse(text).models.filter(m => m.supportedGenerationMethods?.includes("generateContent") && m.thinking !== false && /^models\/gemini-/.test(m.name) && !/image|tts|audio|live|embedding|robotics|computer/.test(m.name)).map(m => ({
+                    root.models = JSON.parse(text).models.filter(m => m.supportedGenerationMethods?.includes("generateContent") && m.thinking === true && /^models\/gemini-/.test(m.name) && !/image|tts|audio|live|embedding|robotics|computer/.test(m.name)).map(m => ({
                                 id: m.name.slice(7),
                                 name: m.displayName || m.name.slice(7)
                             }));
