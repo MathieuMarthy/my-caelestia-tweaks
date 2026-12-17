@@ -183,8 +183,16 @@ while IFS= read -r line || [ -n "$line" ]; do
 done < "$d/$f"
 exit "$(cat "$d/code")"
 `);
-                exec("chmod", "+x", `${dir}/curl`);
+                // The clipboard has the types listed in the file "types", and the image.
+                write("wl-paste", `#!/bin/sh
+case "$1" in
+--list-types) cat '${dir}/types' ;;
+--type) cat '${dir}/image.png' ;;
+esac
+`);
+                exec("chmod", "+x", `${dir}/curl`, `${dir}/wl-paste`);
                 Gemini.curl = `${dir}/curl`;
+                Gemini.wlPaste = `${dir}/wl-paste`;
                 write("models", JSON.stringify({
                     models: [
                         {
@@ -209,6 +217,12 @@ exit "$(cat "$d/code")"
                             name: "models/gemini-old",
                             displayName: "Gemini Old",
                             supportedGenerationMethods: ["generateContent"]
+                        },
+                        {
+                            name: "models/gemini-2.5-flash",
+                            displayName: "Gemini 2.5 Flash",
+                            supportedGenerationMethods: ["generateContent"],
+                            thinking: true
                         },
                         {
                             name: "models/gemini-embedding-9",
@@ -442,6 +456,22 @@ exit "$(cat "$d/code")"
                 check(JSON.stringify(body().contents[2].parts.map(p => Object.keys(p))), JSON.stringify([["inline_data"]]));
             }
 
+            function test_paste_image(): void {
+                write("types", "text/html\nimage/png\n");
+                mouseClick(input());
+                keyClick(Qt.Key_V, Qt.ControlModifier);
+                tryVerify(() => Gemini.attachments.length === 1);
+                check(Gemini.attachments[0].mime, "image/png");
+                check(Gemini.attachments[0].data, png);
+                // Without an image, nothing is attached.
+                Gemini.attachments = [];
+                write("types", "text/plain\n");
+                keyClick(Qt.Key_V, Qt.ControlModifier);
+                wait(500);
+                check(Gemini.attachments.length, 0);
+                check(Gemini.error, "");
+            }
+
             function test_remove_image(): void {
                 Gemini.attachFile(`${dir}/image.png`);
                 tryVerify(() => Gemini.attachments.length === 1);
@@ -519,7 +549,6 @@ exit "$(cat "$d/code")"
                 check(body().contents.length, 1);
             }
 
-            // Rich text would load the images of a reply, and so send data to any address.
             // Rich text would load the images of a reply, and so send data to any address. The last two
             // look like code to a simple parser, but not to Markdown.
             function test_no_images_in_reply(): void {

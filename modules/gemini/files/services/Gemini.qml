@@ -29,6 +29,7 @@ Singleton {
 
     // Replaced by the tests.
     property string curl: "curl"
+    property string wlPaste: "wl-paste"
 
     readonly property FileDialog imagePicker: FileDialog {
         title: Tr.tr("Select an image")
@@ -113,9 +114,9 @@ Singleton {
         read(["file", "-b", "--mime-type", "--", path], ["base64", "-w0", "--", path]);
     }
 
-    // Only when there is no text, as some apps copy an image of the text with it.
+    // Attaches the image of the clipboard, if any.
     function paste(): void {
-        read(["sh", "-c", "types=$(wl-paste --list-types) && ! echo \"$types\" | grep -q '^text/plain' && t=$(echo \"$types\" | grep -m1 '^image/') && echo \"$t\" && wl-paste --type \"$t\" | base64 -w0"]);
+        read(["sh", "-c", "types=$(\"$1\" --list-types) && t=$(echo \"$types\" | grep -m1 '^image/') && echo \"$t\" && \"$1\" --type \"$t\" | base64 -w0", "sh", wlPaste]);
     }
 
     // Runs the commands, which print the MIME type and the base64 data of an image, and attaches it.
@@ -270,8 +271,8 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    // Leaves out the models for images, speech or embeddings.
-                    root.models = JSON.parse(text).models.filter(m => m.supportedGenerationMethods?.includes("generateContent") && m.thinking === true && /^models\/gemini-/.test(m.name) && !/image|tts|audio|live|embedding|robotics|computer/.test(m.name)).map(m => ({
+                    // Leaves out the models for images, speech or embeddings, and the old ones, which take no thinking level.
+                    root.models = JSON.parse(text).models.filter(m => m.supportedGenerationMethods?.includes("generateContent") && m.thinking === true && /^models\/gemini-/.test(m.name) && !/image|tts|audio|live|embedding|robotics|computer|gemini-[12]\./.test(m.name)).map(m => ({
                                 id: m.name.slice(7),
                                 name: m.displayName || m.name.slice(7)
                             }));
