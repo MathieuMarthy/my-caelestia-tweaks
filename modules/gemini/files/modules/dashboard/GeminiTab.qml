@@ -277,70 +277,85 @@ Item {
     // A list of choices above its button. Not caelestia's Menu, which once closed still covers the input with a strip.
     StyledRect {
         readonly property Item button: root.picking === "level" ? levelChoice : modelChoice
+        readonly property point buttonPosition: root.picking ? button.mapToItem(root, 0, 0) : Qt.point(0, 0)
 
         objectName: "choices" // for the tests
 
-        x: root.picking ? button.mapToItem(root, 0, 0).x : 0
-        y: root.picking ? button.mapToItem(root, 0, 0).y - height - Tokens.spacing.small : 0
+        x: buttonPosition.x
+        y: buttonPosition.y - height - Tokens.spacing.small
         visible: root.picking
         implicitWidth: Math.max(200, options.implicitWidth + Tokens.padding.extraSmall * 2)
-        implicitHeight: options.implicitHeight + Tokens.padding.extraSmall * 2
+        // Scrolls when the list is higher than the space above the button.
+        implicitHeight: Math.min(options.implicitHeight + Tokens.padding.extraSmall * 2, buttonPosition.y - Tokens.spacing.small)
         radius: Tokens.rounding.large
         color: Colours.palette.m3surfaceContainerHigh
 
-        ColumnLayout {
-            id: options
+        StyledFlickable {
+            id: optionsView
 
             anchors.fill: parent
             anchors.margins: Tokens.padding.extraSmall
-            spacing: 0
+            clip: true
+            contentHeight: options.implicitHeight
+            flickableDirection: Flickable.VerticalFlick
 
-            Repeater {
-                model: {
-                    if (root.picking === "level")
-                        return Object.keys(root.levels).map(id => ({
-                                    id,
-                                    name: root.levels[id]
-                                }));
-                    // The current model stays in the list, even if the API doesn't give it.
-                    return Gemini.models.some(m => m.id === Gemini.model) ? Gemini.models : [
-                        {
-                            id: Gemini.model,
-                            name: Gemini.model
-                        },
-                        ...Gemini.models];
-                }
+            ScrollBar.vertical: StyledScrollBar {
+                flickable: optionsView
+            }
 
-                StyledRect {
-                    id: option
+            ColumnLayout {
+                id: options
 
-                    required property var modelData
-                    readonly property bool current: modelData.id === (root.picking === "level" ? Gemini.level : Gemini.model)
+                width: optionsView.width
+                spacing: 0
 
-                    Layout.fillWidth: true
-                    implicitWidth: optionText.implicitWidth + Tokens.padding.medium * 2
-                    implicitHeight: optionText.implicitHeight + Tokens.padding.medium * 2
-                    radius: Tokens.rounding.medium
-                    color: current ? Colours.palette.m3secondaryContainer : "transparent"
-
-                    StateLayer {
-                        color: Colours.palette.m3onSurface
-                        onClicked: {
-                            if (root.picking === "level")
-                                Gemini.level = option.modelData.id;
-                            else
-                                Gemini.model = option.modelData.id;
-                            root.picking = "";
-                        }
+                Repeater {
+                    model: {
+                        if (root.picking === "level")
+                            return Object.keys(root.levels).map(id => ({
+                                        id,
+                                        name: root.levels[id]
+                                    }));
+                        // The current model stays in the list, even if the API doesn't give it.
+                        return Gemini.models.some(m => m.id === Gemini.model) ? Gemini.models : [
+                            {
+                                id: Gemini.model,
+                                name: Gemini.model
+                            },
+                            ...Gemini.models];
                     }
 
-                    StyledText {
-                        id: optionText
+                    StyledRect {
+                        id: option
 
-                        anchors.verticalCenter: parent.verticalCenter
-                        x: Tokens.padding.medium
-                        text: option.modelData.name
-                        color: option.current ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+                        required property var modelData
+                        readonly property bool current: modelData.id === (root.picking === "level" ? Gemini.level : Gemini.model)
+
+                        Layout.fillWidth: true
+                        implicitWidth: optionText.implicitWidth + Tokens.padding.medium * 2
+                        implicitHeight: optionText.implicitHeight + Tokens.padding.medium * 2
+                        radius: Tokens.rounding.medium
+                        color: current ? Colours.palette.m3secondaryContainer : "transparent"
+
+                        StateLayer {
+                            color: Colours.palette.m3onSurface
+                            onClicked: {
+                                if (root.picking === "level")
+                                    Gemini.level = option.modelData.id;
+                                else
+                                    Gemini.model = option.modelData.id;
+                                root.picking = "";
+                            }
+                        }
+
+                        StyledText {
+                            id: optionText
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: Tokens.padding.medium
+                            text: option.modelData.name
+                            color: option.current ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+                        }
                     }
                 }
             }

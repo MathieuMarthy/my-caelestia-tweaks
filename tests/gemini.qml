@@ -6,6 +6,7 @@ import QtTest
 import Quickshell
 import Quickshell.Io
 import qs.components
+import qs.components.containers
 import qs.components.controls
 import qs.components.filedialog
 import qs.modules.dashboard
@@ -380,12 +381,28 @@ esac
                 check(Gemini.error, "");
             }
 
+            // Recorded from the API with an invalid key.
             function test_api_error(): void {
                 setReply(`{
   "error": {
     "code": 400,
     "message": "API key not valid. Please pass a valid API key.",
-    "status": "INVALID_ARGUMENT"
+    "status": "INVALID_ARGUMENT",
+    "details": [
+      {
+        "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+        "reason": "API_KEY_INVALID",
+        "domain": "googleapis.com",
+        "metadata": {
+          "service": "generativelanguage.googleapis.com"
+        }
+      },
+      {
+        "@type": "type.googleapis.com/google.rpc.LocalizedMessage",
+        "locale": "en-US",
+        "message": "API key not valid. Please pass a valid API key."
+      }
+    ]
   }
 }`, 22);
                 Gemini.attachFile(`${dir}/image.png`);
@@ -494,6 +511,7 @@ esac
                 // Each one fits, but not the whole chat, which is sent each time.
                 Gemini.attach("image/png", "A".repeat(10e6));
                 ask("Hi");
+                check(body().contents[0].parts[0].inline_data.data.length, 10e6); // all of it went through stdin
                 Gemini.attach("image/png", "A".repeat(10e6));
                 mouseClick(input());
                 keyClick(Qt.Key_Return);
@@ -510,6 +528,35 @@ esac
                 check(!!findText(tab(), "Gemini 9 Pro"), true);
                 ask("Hi");
                 check(args().includes("/models/gemini-9-pro:streamGenerateContent"), true);
+            }
+
+            // A long list scrolls instead of going past the top of the tab.
+            function test_long_model_list(): void {
+                const models = Gemini.models;
+                Gemini.models = Array.from({
+                    length: 30
+                }, (_, i) => ({
+                            id: `gemini-${i}`,
+                            name: `Model ${i}`
+                        }));
+                Gemini.model = "gemini-0";
+                try {
+                    mouseClick(findText(tab(), "Model 0"));
+                    tryVerify(() => choices().visible);
+                    wait(100);
+                    check(choices().mapToItem(tab(), 0, 0).y >= 0, true);
+                    mouseClick(findText(choices(), "Model 1"));
+                    check(Gemini.model, "gemini-1");
+                    mouseClick(findText(tab(), "Model 1"));
+                    tryVerify(() => choices().visible);
+                    const view = find(choices(), i => i instanceof StyledFlickable) as StyledFlickable;
+                    view.contentY = view.contentHeight - view.height;
+                    wait(100);
+                    mouseClick(findText(choices(), "Model 29"));
+                    check(Gemini.model, "gemini-29");
+                } finally {
+                    Gemini.models = models;
+                }
             }
 
             // A model that the API doesn't list stays in the list.
