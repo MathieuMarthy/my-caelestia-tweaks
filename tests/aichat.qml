@@ -61,14 +61,14 @@ ShellRoot {
             id: test
 
             readonly property Content content: dashboard.item as Content
-            readonly property int geminiTab: content?.dashboardTabs.findIndex(t => t.iconName === "auto_awesome") ?? 0
+            readonly property int aiChatTab: content?.dashboardTabs.findIndex(t => t.iconName === "auto_awesome") ?? 0
             readonly property bool ready: dashboard.Window.window?.visible ?? false
-            readonly property string dir: `${Paths.cache}/gemini-test`
+            readonly property string dir: `${Paths.cache}/aichat-test`
             readonly property string key: "secret-key-123"
             readonly property string png: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
 
             // Events in the format of the API, as documented. "SLEEP" pauses the fake curl for a second.
-            readonly property string reply: [`data: {"candidates": [{"content": {"parts": [{"text": "Hello"}], "role": "model"}, "index": 0}], "modelVersion": "gemini-test"}`, "", `data: {"candidates": [{"content": {"parts": [{"text": " **world**", "thoughtSignature": "c2ln"}], "role": "model"}, "finishReason": "STOP", "index": 0}], "usageMetadata": {"promptTokenCount": 5, "candidatesTokenCount": 2, "totalTokenCount": 7}}`, ""].join("\n")
+            readonly property string reply: [`data: {"candidates": [{"content": {"parts": [{"text": "Hello"}], "role": "model"}, "index": 0}], "modelVersion": "aichat-test"}`, "", `data: {"candidates": [{"content": {"parts": [{"text": " **world**", "thoughtSignature": "c2ln"}], "role": "model"}, "finishReason": "STOP", "index": 0}], "usageMetadata": {"promptTokenCount": 5, "candidatesTokenCount": 2, "totalTokenCount": 7}}`, ""].join("\n")
 
             function find(item: Item, matches: var): Item {
                 if (matches(item))
@@ -81,8 +81,8 @@ ShellRoot {
                 return null;
             }
 
-            function tab(): GeminiTab {
-                return find(dashboard, i => i instanceof GeminiTab) as GeminiTab;
+            function tab(): AiChatTab {
+                return find(dashboard, i => i instanceof AiChatTab) as AiChatTab;
             }
 
             function input(): TextArea {
@@ -132,7 +132,7 @@ ShellRoot {
             function ask(text: string): void {
                 mouseClick(input());
                 type(`${text}\n`);
-                tryVerify(() => !Gemini.busy);
+                tryVerify(() => !AiChat.busy);
             }
 
             function body(): var {
@@ -192,8 +192,8 @@ case "$1" in
 esac
 `);
                 exec("chmod", "+x", `${dir}/curl`, `${dir}/wl-paste`);
-                Gemini.curl = `${dir}/curl`;
-                Gemini.wlPaste = `${dir}/wl-paste`;
+                AiChat.curl = `${dir}/curl`;
+                AiChat.wlPaste = `${dir}/wl-paste`;
                 write("models", JSON.stringify({
                     models: [
                         {
@@ -244,45 +244,45 @@ esac
                         failed++;
                         console.error("FAIL", name, error.message, error.stack);
                     }
-                    Gemini.stop();
-                    tryVerify(() => !Gemini.busy);
+                    AiChat.stop();
+                    tryVerify(() => !AiChat.busy);
                     dashboard.active = false;
                 }
                 Qt.exit(failed ? 1 : 0);
             }
 
             function init(): void {
-                Gemini.clear();
-                Gemini.draft = "";
-                Gemini.attachments = [];
-                Gemini.model = "gemini-flash-latest";
-                Gemini.level = "medium";
+                AiChat.clear();
+                AiChat.draft = "";
+                AiChat.attachments = [];
+                AiChat.model = "gemini-flash-latest";
+                AiChat.level = "medium";
                 setReply(reply);
                 dashboard.active = true;
-                dashState.dashboardTab = geminiTab;
+                dashState.dashboardTab = aiChatTab;
                 tryVerify(() => tab()?.width > 0);
                 wait(1000); // opening animations
             }
 
             // Runs first, before the key exists.
             function test_no_key(): void {
-                check(Gemini.hasKey, false);
+                check(AiChat.hasKey, false);
                 check(!!findText(tab(), "No Gemini API key"), true);
                 check(input().enabled, false);
-                Gemini.send("a");
-                check(Gemini.messages.count, 0);
+                AiChat.send("a");
+                check(AiChat.messages.count, 0);
                 // Read the next time the dashboard opens, without restarting the shell.
-                write(Gemini.keyPath, `${key}\n`);
+                write(AiChat.keyPath, `${key}\n`);
                 dashboard.active = false;
                 dashboard.active = true;
-                tryVerify(() => Gemini.hasKey);
+                tryVerify(() => AiChat.hasKey);
                 tryVerify(() => findText(tab(), "What do you want to know?"));
-                tryVerify(() => Gemini.models.length > 0);
+                tryVerify(() => AiChat.models.length > 0);
             }
 
             function test_send(): void {
                 ask("Hi");
-                check(Gemini.messages.count, 2);
+                check(AiChat.messages.count, 2);
                 const question = findText(tab(), "Hi");
                 check(question.width > 0 && question.height > 0, true); // was 0 wide
                 check(question.mapToItem(tab(), question.width, 0).x > tab().width * 0.9, true); // on the right
@@ -312,7 +312,7 @@ esac
             function test_key_not_in_arguments(): void {
                 ask("Hi");
                 check(args().includes(key), false);
-                check(args().includes(`key@${Gemini.keyPath}\n`), true);
+                check(args().includes(`key@${AiChat.keyPath}\n`), true);
                 check(args().includes("x-goog-api-key: {{key:trim}}\n"), true);
             }
 
@@ -348,17 +348,17 @@ esac
                 type("a");
                 keyClick(Qt.Key_Return, Qt.ShiftModifier);
                 type("b");
-                check(Gemini.messages.count, 0);
+                check(AiChat.messages.count, 0);
                 check(/^a[\n\u2028]b$/.test(input().text), true);
                 keyClick(Qt.Key_Return);
-                tryVerify(() => !Gemini.busy);
-                check(Gemini.messages.count, 2);
+                tryVerify(() => !AiChat.busy);
+                check(AiChat.messages.count, 2);
             }
 
             function test_empty_message(): void {
                 mouseClick(input());
                 type("  \n");
-                check(Gemini.messages.count, 0);
+                check(AiChat.messages.count, 0);
                 check(button("arrow_upward").disabled, true);
             }
 
@@ -366,14 +366,14 @@ esac
                 setReply(["data: {\"candidates\": [{\"content\": {\"parts\": [{\"text\": \"Hel\"}]}}]}", "", "SLEEP", "SLEEP", "data: {\"candidates\": [{\"content\": {\"parts\": [{\"text\": \"lo\"}]}}]}"].join("\n"));
                 mouseClick(input());
                 type("Hi\n");
-                tryVerify(() => Gemini.messages.count === 2 && Gemini.messages.get(1).text === "Hel");
-                check(Gemini.busy, true);
+                tryVerify(() => AiChat.messages.count === 2 && AiChat.messages.get(1).text === "Hel");
+                check(AiChat.busy, true);
                 mouseClick(button("stop"));
-                tryVerify(() => !Gemini.busy);
+                tryVerify(() => !AiChat.busy);
                 // What came is kept, and sent with the next message.
-                check(Gemini.messages.get(1).text, "Hel");
-                check(Gemini.messages.get(1).done, true);
-                check(Gemini.error, "");
+                check(AiChat.messages.get(1).text, "Hel");
+                check(AiChat.messages.get(1).done, true);
+                check(AiChat.error, "");
                 setReply(reply);
                 ask("Go on");
                 check(body().contents[1].parts[0].text, "Hel");
@@ -384,12 +384,12 @@ esac
                 setReply("SLEEP\nSLEEP\nSLEEP");
                 mouseClick(input());
                 type("Hi\n");
-                tryVerify(() => Gemini.busy);
+                tryVerify(() => AiChat.busy);
                 mouseClick(button("stop"));
-                tryVerify(() => !Gemini.busy);
-                check(Gemini.messages.count, 0);
+                tryVerify(() => !AiChat.busy);
+                check(AiChat.messages.count, 0);
                 check(input().text, "Hi");
-                check(Gemini.error, "");
+                check(AiChat.error, "");
             }
 
             // Recorded from the API with an invalid key.
@@ -416,54 +416,54 @@ esac
     ]
   }
 }`, 22);
-                Gemini.attachFile(`${dir}/image.png`);
-                tryVerify(() => Gemini.attachments.length === 1);
+                AiChat.attachFile(`${dir}/image.png`);
+                tryVerify(() => AiChat.attachments.length === 1);
                 ask("Hi");
-                check(Gemini.error, "API key not valid. Please pass a valid API key.");
-                check(!!findText(tab(), Gemini.error), true);
-                check(Gemini.messages.count, 0);
+                check(AiChat.error, "API key not valid. Please pass a valid API key.");
+                check(!!findText(tab(), AiChat.error), true);
+                check(AiChat.messages.count, 0);
                 check(input().text, "Hi");
-                check(Gemini.attachments.length, 1);
+                check(AiChat.attachments.length, 1);
                 // The failed message is not sent twice.
                 setReply(reply);
                 keyClick(Qt.Key_Return);
-                tryVerify(() => !Gemini.busy);
+                tryVerify(() => !AiChat.busy);
                 check(body().contents.length, 1);
-                check(Gemini.error, "");
+                check(AiChat.error, "");
             }
 
             function test_error_in_list(): void {
                 setReply(`[{"error": {"code": 429, "message": "Quota exceeded.", "status": "RESOURCE_EXHAUSTED"}}]`, 22);
                 ask("Hi");
-                check(Gemini.error, "Quota exceeded.");
+                check(AiChat.error, "Quota exceeded.");
             }
 
             function test_network_error(): void {
                 setReply("", 6);
                 ask("Hi");
-                check(Gemini.error, "curl failed with code 6");
+                check(AiChat.error, "curl failed with code 6");
             }
 
             function test_blocked(): void {
                 setReply(`data: {"promptFeedback": {"blockReason": "SAFETY"}}`);
                 ask("Hi");
-                check(Gemini.error, "Gemini refused to answer: SAFETY");
-                check(Gemini.messages.count, 0);
+                check(AiChat.error, "The model refused to answer: SAFETY");
+                check(AiChat.messages.count, 0);
             }
 
-            function test_stopped_by_gemini(): void {
+            function test_stopped_by_model(): void {
                 setReply(`data: {"candidates": [{"content": {"parts": [{"text": "Hel"}]}, "finishReason": "RECITATION"}]}`);
                 ask("Hi");
-                check(Gemini.messages.get(1).text, "Hel\n\n*Stopped by Gemini: RECITATION*");
-                check(Gemini.error, "");
+                check(AiChat.messages.get(1).text, "Hel\n\n*Stopped by the model: RECITATION*");
+                check(AiChat.error, "");
             }
 
             function test_image(): void {
-                Gemini.attachFile(`${dir}/image.png`);
-                tryVerify(() => Gemini.attachments.length === 1);
+                AiChat.attachFile(`${dir}/image.png`);
+                tryVerify(() => AiChat.attachments.length === 1);
                 check(!!find(tab(), i => i.visible && i instanceof Image && i.source.toString().startsWith("data:image/png;base64,")), true);
                 ask("What is it?");
-                check(Gemini.attachments.length, 0);
+                check(AiChat.attachments.length, 0);
                 check(JSON.stringify(body().contents[0].parts), JSON.stringify([
                     {
                         inline_data: {
@@ -475,14 +475,14 @@ esac
                         text: "What is it?"
                     }
                 ]));
-                check(Gemini.messages.get(0).images, `data:image/png;base64,${png}`);
+                check(AiChat.messages.get(0).images, `data:image/png;base64,${png}`);
                 const list = find(tab(), i => i instanceof StyledListView);
                 check(!!find(list, i => i.visible && i instanceof Image && i.width > 0), true); // shown in the chat
                 // An image alone can be sent.
-                Gemini.attachFile(`${dir}/image.png`);
-                tryVerify(() => Gemini.attachments.length === 1);
+                AiChat.attachFile(`${dir}/image.png`);
+                tryVerify(() => AiChat.attachments.length === 1);
                 mouseClick(button("arrow_upward"));
-                tryVerify(() => !Gemini.busy);
+                tryVerify(() => !AiChat.busy);
                 check(JSON.stringify(body().contents[2].parts.map(p => Object.keys(p))), JSON.stringify([["inline_data"]]));
             }
 
@@ -490,54 +490,54 @@ esac
                 write("types", "text/html\nimage/png\n");
                 mouseClick(input());
                 keyClick(Qt.Key_V, Qt.ControlModifier);
-                tryVerify(() => Gemini.attachments.length === 1);
-                check(Gemini.attachments[0].mime, "image/png");
-                check(Gemini.attachments[0].data, png);
+                tryVerify(() => AiChat.attachments.length === 1);
+                check(AiChat.attachments[0].mime, "image/png");
+                check(AiChat.attachments[0].data, png);
                 // Without an image, nothing is attached.
-                Gemini.attachments = [];
+                AiChat.attachments = [];
                 write("types", "text/plain\n");
                 keyClick(Qt.Key_V, Qt.ControlModifier);
                 wait(500);
-                check(Gemini.attachments.length, 0);
-                check(Gemini.error, "");
+                check(AiChat.attachments.length, 0);
+                check(AiChat.error, "");
             }
 
             function test_remove_image(): void {
-                Gemini.attachFile(`${dir}/image.png`);
-                tryVerify(() => Gemini.attachments.length === 1);
+                AiChat.attachFile(`${dir}/image.png`);
+                tryVerify(() => AiChat.attachments.length === 1);
                 wait(100);
                 mouseClick(button("close"));
-                check(Gemini.attachments.length, 0);
+                check(AiChat.attachments.length, 0);
             }
 
             function test_not_an_image(): void {
-                Gemini.attachFile(`${dir}/notes.txt`);
-                tryVerify(() => Gemini.error);
-                check(Gemini.error, "Unsupported image type: text/plain");
-                check(Gemini.attachments.length, 0);
+                AiChat.attachFile(`${dir}/notes.txt`);
+                tryVerify(() => AiChat.error);
+                check(AiChat.error, "Unsupported image type: text/plain");
+                check(AiChat.attachments.length, 0);
             }
 
             function test_large_image(): void {
-                Gemini.attach("image/png", "A".repeat(19e6));
-                check(Gemini.error, "This image is too large, the limit is 13 MB.");
-                check(Gemini.attachments.length, 0);
+                AiChat.attach("image/png", "A".repeat(19e6));
+                check(AiChat.error, "This image is too large, the limit is 13 MB.");
+                check(AiChat.attachments.length, 0);
                 // Each one fits, but not the whole chat, which is sent each time.
-                Gemini.attach("image/png", "A".repeat(10e6));
+                AiChat.attach("image/png", "A".repeat(10e6));
                 ask("Hi");
                 check(body().contents[0].parts[0].inline_data.data.length, 10e6); // all of it went through stdin
-                Gemini.attach("image/png", "A".repeat(10e6));
+                AiChat.attach("image/png", "A".repeat(10e6));
                 mouseClick(input());
                 keyClick(Qt.Key_Return);
-                check(Gemini.error, "Too many images in this chat for Gemini. Start a new chat.");
-                check(Gemini.messages.count, 2);
-                check(Gemini.attachments.length, 1);
+                check(AiChat.error, "Too many images in this chat. Start a new chat.");
+                check(AiChat.messages.count, 2);
+                check(AiChat.attachments.length, 1);
             }
 
             // Without the models for images or embeddings, nor those that can't think.
             function test_models(): void {
-                check(JSON.stringify(Gemini.models.map(m => m.id)), JSON.stringify(["gemini-flash-latest", "gemini-9-pro"]));
+                check(JSON.stringify(AiChat.models.map(m => m.id)), JSON.stringify(["gemini-flash-latest", "gemini-9-pro"]));
                 choose("Gemini Flash Latest", "Gemini 9 Pro");
-                check(Gemini.model, "gemini-9-pro");
+                check(AiChat.model, "gemini-9-pro");
                 check(!!findText(tab(), "Gemini 9 Pro"), true);
                 ask("Hi");
                 check(args().includes("/models/gemini-9-pro:streamGenerateContent"), true);
@@ -545,38 +545,38 @@ esac
 
             // A long list scrolls instead of going past the top of the tab.
             function test_long_model_list(): void {
-                const models = Gemini.models;
-                Gemini.models = Array.from({
+                const models = AiChat.models;
+                AiChat.models = Array.from({
                     length: 30
                 }, (_, i) => ({
                             id: `gemini-${i}`,
                             name: `Model ${i}`
                         }));
-                Gemini.model = "gemini-0";
+                AiChat.model = "gemini-0";
                 try {
                     mouseClick(findText(tab(), "Model 0"));
                     tryVerify(() => choices().visible);
                     wait(100);
                     check(choices().mapToItem(tab(), 0, 0).y >= 0, true);
                     mouseClick(findText(choices(), "Model 1"));
-                    check(Gemini.model, "gemini-1");
+                    check(AiChat.model, "gemini-1");
                     mouseClick(findText(tab(), "Model 1"));
                     tryVerify(() => choices().visible);
                     const view = find(choices(), i => i instanceof StyledFlickable) as StyledFlickable;
                     view.contentY = view.contentHeight - view.height;
                     wait(100);
                     mouseClick(findText(choices(), "Model 29"));
-                    check(Gemini.model, "gemini-29");
+                    check(AiChat.model, "gemini-29");
                 } finally {
-                    Gemini.models = models;
+                    AiChat.models = models;
                 }
             }
 
             // A model that the API doesn't list stays in the list.
             function test_unlisted_model(): void {
-                Gemini.model = "gemini-custom";
+                AiChat.model = "gemini-custom";
                 choose("gemini-custom", "Gemini Flash Latest");
-                check(Gemini.model, "gemini-flash-latest");
+                check(AiChat.model, "gemini-flash-latest");
             }
 
             // The list closes when clicking elsewhere, without changing the model.
@@ -585,10 +585,10 @@ esac
                 tryVerify(() => choices().visible);
                 mouseClick(input());
                 check(choices().visible, false);
-                check(Gemini.model, "gemini-flash-latest");
+                check(AiChat.model, "gemini-flash-latest");
                 // The input works again.
                 ask("Hi");
-                check(Gemini.messages.count, 2);
+                check(AiChat.messages.count, 2);
             }
 
             // Kept when the shell restarts.
@@ -596,12 +596,12 @@ esac
                 choose("Thinking: Medium", "High");
                 choose("Gemini Flash Latest", "Gemini 9 Pro");
                 tryVerify(() => {
-                    const saved = JSON.parse(read(`${Paths.state}/gemini.json`) || "{}");
+                    const saved = JSON.parse(read(`${Paths.state}/aichat.json`) || "{}");
                     return saved.model === "gemini-9-pro" && saved.level === "high";
                 });
                 // A second service, which loads the file as when the shell starts.
-                const service = Qt.createComponent("services/Gemini.qml").createObject(test, {
-                    curl: Gemini.curl
+                const service = Qt.createComponent("services/AiChat.qml").createObject(test, {
+                    curl: AiChat.curl
                 });
                 tryVerify(() => service.model === "gemini-9-pro");
                 check(service.level, "high");
@@ -610,7 +610,7 @@ esac
 
             function test_thinking_level(): void {
                 choose("Thinking: Medium", "High");
-                check(Gemini.level, "high");
+                check(AiChat.level, "high");
                 ask("Hi");
                 check(body().generationConfig.thinkingConfig.thinkingLevel, "HIGH");
                 check(!!findText(tab(), "Thinking: High"), true);
@@ -619,7 +619,7 @@ esac
             function test_new_chat(): void {
                 ask("Hi");
                 mouseClick(button("edit_square"));
-                check(Gemini.messages.count, 0);
+                check(AiChat.messages.count, 0);
                 tryVerify(() => findText(tab(), "What do you want to know?"));
                 check(input().activeFocus, true);
                 ask("Hello");
@@ -647,7 +647,7 @@ esac
                 const shown = (find(tab(), i => i.visible && i instanceof StyledText && i.textFormat === Text.MarkdownText) as StyledText).text;
                 check(/!\[|<[a-z/!?]/i.test(shown), false);
                 check(shown.replace(/\u200b/g, ""), text); // otherwise the same
-                check(Gemini.messages.get(1).text, text); // copied as it is
+                check(AiChat.messages.get(1).text, text); // copied as it is
             }
 
             function test_copy(): void {
@@ -658,14 +658,14 @@ esac
 
             // While this is true, the dashboard has the keyboard.
             function test_editing(): void {
-                check(Gemini.editing, false);
+                check(AiChat.editing, false);
                 mouseClick(input());
-                check(Gemini.editing, true);
+                check(AiChat.editing, true);
                 keyClick(Qt.Key_Escape);
-                check(Gemini.editing, false);
+                check(AiChat.editing, false);
                 mouseClick(input());
                 dashState.dashboardTab = 0;
-                tryVerify(() => !Gemini.editing);
+                tryVerify(() => !AiChat.editing);
             }
 
             // The tab is unloaded when the dashboard closes, but the reply and the draft go on.
@@ -674,9 +674,9 @@ esac
                 mouseClick(input());
                 type("Hi\n");
                 dashboard.active = false;
-                tryVerify(() => !Gemini.busy, 5000);
-                check(Gemini.messages.get(1).text, "Hello **world**");
-                Gemini.draft = "draft";
+                tryVerify(() => !AiChat.busy, 5000);
+                check(AiChat.messages.get(1).text, "Hello **world**");
+                AiChat.draft = "draft";
                 dashboard.active = true;
                 tryVerify(() => tab()?.width > 0);
                 tryVerify(() => findText(tab(), "Hi"));

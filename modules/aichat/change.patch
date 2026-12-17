@@ -7,9 +7,9 @@ index b5abdbb..5bfa980 100644
                  enabled: Config.dashboard.showPerformance
              },
 +            {
-+                component: geminiComponent,
++                component: aiChatComponent,
 +                iconName: "auto_awesome",
-+                text: Tr.tr("Gemini"),
++                text: Tr.tr("AI chat"),
 +                enabled: true
 +            },
              {
@@ -20,9 +20,9 @@ index b5abdbb..5bfa980 100644
              }
  
 +            Component {
-+                id: geminiComponent
++                id: aiChatComponent
 +
-+                GeminiTab {}
++                AiChatTab {}
 +            }
 +
              Component {
@@ -36,10 +36,10 @@ index 3ca0014..36b5c3e 100644
          }
      }
  
-+    // While the Gemini chat is being typed in. Exclusive cancels the focus grab, which closes the dashboard,
++    // While the AI chat is being typed in. Exclusive cancels the focus grab, which closes the dashboard,
 +    // but without a grab OnDemand waits for the mouse to move.
 +    Binding {
-+        when: root.screenState.dashboard && Gemini.editing
++        when: root.screenState.dashboard && AiChat.editing
 +        target: root.WlrLayershell
 +        property: "keyboardFocus"
 +        value: focusGrab.active ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive

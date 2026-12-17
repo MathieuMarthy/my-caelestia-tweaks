@@ -29,7 +29,7 @@ Item {
     }
 
     function send(): void {
-        Gemini.send(input.text);
+        AiChat.send(input.text);
         list.stick = true;
     }
 
@@ -37,12 +37,12 @@ Item {
     implicitHeight: 400
 
     Component.onCompleted: {
-        if (!Gemini.hasKey)
-            Gemini.reloadKey();
-        else if (!Gemini.models.length) // offline when the shell started
-            Gemini.refreshModels();
+        if (!AiChat.hasKey)
+            AiChat.reloadKey();
+        else if (!AiChat.models.length) // offline when the shell started
+            AiChat.refreshModels();
     }
-    Component.onDestruction: Gemini.editing = false
+    Component.onDestruction: AiChat.editing = false
 
     ColumnLayout {
         anchors.fill: parent
@@ -60,7 +60,7 @@ Item {
                 anchors.fill: parent
                 clip: true
                 spacing: Tokens.spacing.large
-                model: Gemini.messages
+                model: AiChat.messages
 
                 ScrollBar.vertical: StyledScrollBar {
                     flickable: list
@@ -91,7 +91,7 @@ Item {
 
                 StyledText {
                     Layout.alignment: Qt.AlignHCenter
-                    text: Gemini.hasKey ? Tr.tr("What do you want to know?") : Tr.tr("No Gemini API key")
+                    text: AiChat.hasKey ? Tr.tr("What do you want to know?") : Tr.tr("No Gemini API key")
                     color: Colours.palette.m3primary
                     font: Tokens.font.headline.builders.small.build()
                 }
@@ -100,7 +100,7 @@ Item {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     // TRANSLATORS: %1 = a file path
-                    text: Gemini.hasKey ? Tr.tr("Paste an image with Ctrl+V to ask about it") : Tr.tr("Create a key on aistudio.google.com/apikey, then save it alone in %1").arg(Paths.shortenHome(Gemini.keyPath))
+                    text: AiChat.hasKey ? Tr.tr("Paste an image with Ctrl+V to ask about it") : Tr.tr("Create a key on aistudio.google.com/apikey, then save it alone in %1").arg(Paths.shortenHome(AiChat.keyPath))
                     color: Colours.palette.m3onSurfaceVariant
                     wrapMode: Text.Wrap
                 }
@@ -112,7 +112,7 @@ Item {
             Layout.leftMargin: Tokens.padding.large
             Layout.rightMargin: Tokens.padding.large
             visible: text
-            text: Gemini.error
+            text: AiChat.error
             color: Colours.palette.m3error
             wrapMode: Text.Wrap
             maximumLineCount: 3
@@ -134,11 +134,11 @@ Item {
                 spacing: Tokens.spacing.small
 
                 RowLayout {
-                    visible: Gemini.attachments.length > 0
+                    visible: AiChat.attachments.length > 0
                     spacing: Tokens.spacing.small
 
                     Repeater {
-                        model: Gemini.attachments
+                        model: AiChat.attachments
 
                         Thumbnail {
                             id: thumbnail
@@ -156,7 +156,7 @@ Item {
                                 padding: 0
                                 font: Tokens.font.icon.small
                                 icon: "close"
-                                onClicked: Gemini.detach(thumbnail.index)
+                                onClicked: AiChat.detach(thumbnail.index)
                             }
                         }
                     }
@@ -173,10 +173,10 @@ Item {
                     TextArea.flickable: TextArea {
                         id: input
 
-                        enabled: Gemini.hasKey
+                        enabled: AiChat.hasKey
                         topPadding: Tokens.padding.small
                         bottomPadding: Tokens.padding.small
-                        text: Gemini.draft
+                        text: AiChat.draft
                         implicitHeight: contentHeight + topPadding + bottomPadding // not set by the template
                         textFormat: TextEdit.PlainText
                         wrapMode: TextEdit.Wrap
@@ -190,7 +190,7 @@ Item {
                         // Pastes an image, if any, and lets the text be pasted as usual.
                         Keys.onPressed: event => {
                             if (event.matches(StandardKey.Paste))
-                                Gemini.paste();
+                                AiChat.paste();
                             else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier)) {
                                 root.send();
                                 event.accepted = true;
@@ -201,16 +201,16 @@ Item {
                             if (!activeFocus && Window.active)
                                 focus = false;
                         }
-                        onFocusChanged: Gemini.editing = focus
+                        onFocusChanged: AiChat.editing = focus
                         onTextChanged: {
-                            if (text !== Gemini.draft)
-                                Gemini.draft = text;
+                            if (text !== AiChat.draft)
+                                AiChat.draft = text;
                         }
 
                         StyledText {
                             y: input.topPadding
                             visible: !input.text && !input.preeditText
-                            text: Tr.tr("Ask Gemini")
+                            text: Tr.tr("Ask anything")
                             color: Colours.palette.m3onSurfaceVariant
                             font: input.font
                         }
@@ -223,15 +223,15 @@ Item {
 
                     IconButton {
                         type: IconButton.Text
-                        disabled: !Gemini.hasKey
+                        disabled: !AiChat.hasKey
                         icon: "attach_file"
-                        onClicked: Gemini.imagePicker.open()
+                        onClicked: AiChat.imagePicker.open()
                     }
 
                     Choice {
                         id: modelChoice
 
-                        text: Gemini.models.find(m => m.id === Gemini.model)?.name ?? Gemini.model
+                        text: AiChat.models.find(m => m.id === AiChat.model)?.name ?? AiChat.model
                         onClicked: root.picking = "model"
                     }
 
@@ -239,7 +239,7 @@ Item {
                         id: levelChoice
 
                         // TRANSLATORS: %1 = how much the model thinks: low, medium or high
-                        text: Tr.tr("Thinking: %1").arg(root.levels[Gemini.level])
+                        text: Tr.tr("Thinking: %1").arg(root.levels[AiChat.level])
                         onClicked: root.picking = "level"
                     }
 
@@ -252,15 +252,15 @@ Item {
                         type: IconButton.Text
                         icon: "edit_square"
                         onClicked: {
-                            Gemini.clear();
+                            AiChat.clear();
                             input.forceActiveFocus();
                         }
                     }
 
                     IconButton {
-                        disabled: !Gemini.busy && (!Gemini.hasKey || (!input.text.trim() && !Gemini.attachments.length))
-                        icon: Gemini.busy ? "stop" : "arrow_upward"
-                        onClicked: Gemini.busy ? Gemini.stop() : root.send()
+                        disabled: !AiChat.busy && (!AiChat.hasKey || (!input.text.trim() && !AiChat.attachments.length))
+                        icon: AiChat.busy ? "stop" : "arrow_upward"
+                        onClicked: AiChat.busy ? AiChat.stop() : root.send()
                     }
                 }
             }
@@ -317,19 +317,19 @@ Item {
                                         name: root.levels[id]
                                     }));
                         // The current model stays in the list, even if the API doesn't give it.
-                        return Gemini.models.some(m => m.id === Gemini.model) ? Gemini.models : [
+                        return AiChat.models.some(m => m.id === AiChat.model) ? AiChat.models : [
                             {
-                                id: Gemini.model,
-                                name: Gemini.model
+                                id: AiChat.model,
+                                name: AiChat.model
                             },
-                            ...Gemini.models];
+                            ...AiChat.models];
                     }
 
                     StyledRect {
                         id: option
 
                         required property var modelData
-                        readonly property bool current: modelData.id === (root.picking === "level" ? Gemini.level : Gemini.model)
+                        readonly property bool current: modelData.id === (root.picking === "level" ? AiChat.level : AiChat.model)
 
                         Layout.fillWidth: true
                         implicitWidth: optionText.implicitWidth + Tokens.padding.medium * 2
@@ -341,9 +341,9 @@ Item {
                             color: Colours.palette.m3onSurface
                             onClicked: {
                                 if (root.picking === "level")
-                                    Gemini.level = option.modelData.id;
+                                    AiChat.level = option.modelData.id;
                                 else
-                                    Gemini.model = option.modelData.id;
+                                    AiChat.model = option.modelData.id;
                                 root.picking = "";
                             }
                         }

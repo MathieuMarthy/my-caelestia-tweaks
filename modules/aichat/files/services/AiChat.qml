@@ -57,7 +57,7 @@ Singleton {
             for (const part of content.parts)
                 size += part.inline_data?.data.length ?? 0;
         if (size > 18e6) {
-            error = Tr.tr("Too many images in this chat for Gemini. Start a new chat.");
+            error = Tr.tr("Too many images in this chat. Start a new chat.");
             return;
         }
         const parts = attachments.map(a => ({
@@ -183,14 +183,14 @@ Singleton {
                 parts: chat.parts
             });
             if (chat.finishReason && !["STOP", "MAX_TOKENS"].includes(chat.finishReason))
-                messages.setProperty(last, "text", `${text}\n\n*${Tr.tr("Stopped by Gemini: %1").arg(chat.finishReason)}*`);
+                messages.setProperty(last, "text", `${text}\n\n*${Tr.tr("Stopped by the model: %1").arg(chat.finishReason)}*`);
             messages.setProperty(last, "done", true);
             return;
         }
 
         // Nothing to keep: the message goes back to the input, to send again.
         if (!chat.stopped)
-            error = chat.blockReason ? Tr.tr("Gemini refused to answer: %1").arg(chat.blockReason) : code === 0 ? Tr.tr("Gemini sent an empty reply.") : errorMessage(code);
+            error = chat.blockReason ? Tr.tr("The model refused to answer: %1").arg(chat.blockReason) : code === 0 ? Tr.tr("The model sent an empty reply.") : errorMessage(code);
         const sent = messages.get(last - 1);
         draft = sent.text;
         attachments = history.pop().parts.filter(p => p.inline_data).map(p => ({
@@ -255,7 +255,7 @@ Singleton {
                     try {
                         root.handleChunk(JSON.parse(line.slice(6)));
                     } catch (e) {
-                        console.warn(`Gemini: unreadable event: ${e}`);
+                        console.warn(`AI chat: unreadable event: ${e}`);
                     }
                 }
             }
@@ -278,7 +278,7 @@ Singleton {
                                 name: m.displayName || m.name.slice(7)
                             }));
                 } catch (e) {
-                    console.warn(`Gemini: unable to list the models: ${e}`);
+                    console.warn(`AI chat: unable to list the models: ${e}`);
                 }
             }
         }
@@ -297,7 +297,7 @@ Singleton {
     }
 
     FileView {
-        path: `${Paths.state}/gemini.json`
+        path: `${Paths.state}/aichat.json`
         printErrors: false
         onAdapterUpdated: writeAdapter()
 
