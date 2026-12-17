@@ -22,8 +22,9 @@ ClipRect {
     readonly property bool pluggedIn: charging || [UPowerDeviceState.FullyCharged, UPowerDeviceState.PendingCharge].includes(device.state)
     // Not m3success, which is almost grey in many schemes.
     readonly property color fillColour: pluggedIn ? (Colours.light ? "#2d6a44" : "#74d68d") : Colours.palette.m3secondary
+    readonly property color backColour: pluggedIn ? (Colours.light ? "#b1f1c1" : "#1d4029") : Colours.palette.m3secondaryContainer
 
-    color: pluggedIn ? (Colours.light ? "#b1f1c1" : "#1d4029") : Colours.palette.m3secondaryContainer
+    color: backColour
     radius: Tokens.rounding.large
 
     implicitWidth: Config.dashboard.performance.showCpu || (Config.dashboard.performance.showGpu && Gpu.type !== GpuType.None) || Config.dashboard.performance.showStorage || Config.dashboard.performance.showMemory ? Tokens.sizes.dashboard.perfBattWidth : Tokens.sizes.dashboard.perfBattWidthSingle
@@ -45,8 +46,6 @@ ClipRect {
     }
 
     StyledRect {
-        id: fill
-
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         implicitWidth: parent.width * (root.horizontal ? root.animPerc : 1)
@@ -107,9 +106,9 @@ ClipRect {
             width: layout.width
             height: layout.height
 
-            accentColour: root.pluggedIn ? root.color : Colours.palette.m3primaryContainer
-            textColour: root.pluggedIn ? root.color : Colours.palette.m3onSecondary
-            subTextColour: root.color
+            accentColour: root.pluggedIn ? root.backColour : Colours.palette.m3primaryContainer
+            textColour: root.pluggedIn ? root.backColour : Colours.palette.m3onSecondary
+            subTextColour: root.backColour
         }
     }
 

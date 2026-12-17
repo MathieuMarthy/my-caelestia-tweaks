@@ -45,6 +45,7 @@ ShellRoot {
             readonly property bool ready: content.Window.window?.visible ?? false
             property BatteryCard card
             property BatteryCard tank
+            property bool noBattery
 
             function find(item: Item, matches: var): Item {
                 if (matches(item))
@@ -70,6 +71,10 @@ ShellRoot {
                 return find(item, i => i.progress !== undefined);
             }
 
+            function texts(item: Item): var {
+                return find(item, i => i instanceof ColumnLayout);
+            }
+
             function shows(item: BatteryCard, text: string): bool {
                 return !!find(item, i => i.visible && i.opacity > 0 && i instanceof StyledText && i.text === text);
             }
@@ -93,6 +98,7 @@ ShellRoot {
             function run(): void {
                 let failed = 0;
                 card = findCard(popout);
+                noBattery = !card.visible && !!find(popout, i => i.visible && i instanceof StyledText && i.text === "No battery detected");
                 card.visible = true;
                 // The tab only loads its card when there is a battery.
                 const loader = find(performance, i => i instanceof Loader && i.parent instanceof RowLayout && !i.Layout.fillWidth) as Loader;
@@ -116,6 +122,10 @@ ShellRoot {
                 Qt.exit(failed ? 1 : 0);
             }
 
+            function test_no_battery(): void {
+                check(noBattery, true);
+            }
+
             function test_level(): void {
                 for (const level of [0.72, 0, 1]) {
                     set(UPowerDeviceState.Discharging, level);
@@ -131,8 +141,8 @@ ShellRoot {
             // The text in the level is exactly over the one behind it, or the letters on the edge are broken.
             function test_texts_aligned(): void {
                 for (const item of [card, tank]) {
-                    const front = find(fill(item), i => i instanceof ColumnLayout);
-                    const back = find(item, i => i instanceof ColumnLayout);
+                    const front = texts(fill(item));
+                    const back = texts(item);
                     check(front !== back, true);
                     for (const [i, child] of back.children.entries())
                         check(front.children[i].mapToItem(item, 0, 0).toString(), child.mapToItem(item, 0, 0).toString());
@@ -155,6 +165,15 @@ ShellRoot {
                         }
                     }
                 }
+            }
+
+            // The texts have their own animation, so they must not wait for the end of the background's.
+            function test_text_colour_in_time(): void {
+                const front = texts(fill(card));
+                battery.state = UPowerDeviceState.Charging;
+                const first = `${front.accentColour} ${front.textColour} ${front.subTextColour}`;
+                wait(1200);
+                check(first, `${card.color} ${card.color} ${card.color}`);
             }
 
             function test_shine_only_while_charging(): void {
@@ -200,8 +219,7 @@ ShellRoot {
 
             function test_popout_fits(): void {
                 check(card.width, popout.width);
-                const texts = find(card, i => i instanceof ColumnLayout);
-                check(texts.height >= texts.implicitHeight, true);
+                check(texts(card).height >= texts(card).implicitHeight, true);
             }
 
             when: false
