@@ -22,14 +22,23 @@ Item {
         return editor.text.slice(0, position).lastIndexOf("\n") + 1;
     }
 
+    // Unlike remove() then insert(), this is a single step to undo. The cursor and the selection stay on the same text.
+    function replace(start: int, end: int, text: string): void {
+        const moved = p => p < end ? Math.min(p, start + text.length) : p + text.length - (end - start);
+        const from = moved(editor.selectionStart);
+        const to = moved(editor.selectionEnd);
+        editor.select(start, end);
+        editor.cursorSelection.text = text;
+        editor.select(from, to);
+    }
+
     // Turns "- " into a bullet and "[] " into a box, when typed at the start of a line.
     function startItem(): bool {
         const start = lineStart(editor.cursorPosition);
         const typed = editor.text.slice(start, editor.cursorPosition);
         if (!/^(-|(• )?\[ ?\])$/.test(typed))
             return false;
-        editor.remove(start, editor.cursorPosition);
-        editor.insert(start, typed === "-" ? "• " : "☐ ");
+        replace(start, editor.cursorPosition, typed === "-" ? "• " : "☐ ");
         return true;
     }
 
@@ -50,16 +59,13 @@ Item {
     function toggleBox(): void {
         if (!editor.focus) {
             editor.cursorPosition = editor.length;
-            if (editor.length > lineStart(editor.length))
-                editor.insert(editor.length, "\n");
+            replace(editor.length, editor.length, editor.length > lineStart(editor.length) ? "\n☐ " : "☐ ");
             editor.forceActiveFocus();
+            return;
         }
         const start = lineStart(editor.cursorPosition);
-        const hadBox = /^[☐☑] /.test(editor.text.slice(start));
-        if (/^[•☐☑] /.test(editor.text.slice(start)))
-            editor.remove(start, start + 2);
-        if (!hadBox)
-            editor.insert(start, "☐ ");
+        const line = editor.text.slice(start);
+        replace(start, /^[•☐☑] /.test(line) ? start + 2 : start, /^[☐☑] /.test(line) ? "" : "☐ ");
     }
 
     // Position of the box at the given point, or -1.
@@ -274,8 +280,7 @@ Item {
                                         return;
                                     const checked = editor.text[box] === "☑";
                                     const scroll = editorView.contentY;
-                                    editor.insert(box + 1, checked ? "☐" : "☑"); // Before removing, or a cursor at the box would move
-                                    editor.remove(box, box + 1);
+                                    root.replace(box, box + 1, checked ? "☐" : "☑");
                                     editorView.contentY = scroll; // Editing scrolls to the cursor, which may be far away
                                 }
                             }
