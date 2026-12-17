@@ -1,0 +1,50 @@
+diff --git a/modules/dashboard/Content.qml b/modules/dashboard/Content.qml
+index b5abdbb..5bfa980 100644
+--- a/modules/dashboard/Content.qml
++++ b/modules/dashboard/Content.qml
+@@ -35,6 +35,12 @@ Item {
+                 text: Tr.tr("Performance"),
+                 enabled: Config.dashboard.showPerformance
+             },
++            {
++                component: geminiComponent,
++                iconName: "auto_awesome",
++                text: Tr.tr("Gemini"),
++                enabled: true
++            },
+             {
+                 component: weatherComponent,
+                 iconName: "cloud",
+@@ -166,6 +172,12 @@ Item {
+                 }
+             }
+ 
++            Component {
++                id: geminiComponent
++
++                GeminiTab {}
++            }
++
+             Component {
+                 id: mediaComponent
+ 
+diff --git a/modules/drawers/ContentWindow.qml b/modules/drawers/ContentWindow.qml
+index 3ca0014..36b5c3e 100644
+--- a/modules/drawers/ContentWindow.qml
++++ b/modules/drawers/ContentWindow.qml
+@@ -126,6 +126,15 @@ StyledWindow {
+         }
+     }
+ 
++    // While the Gemini chat is being typed in. Exclusive cancels the focus grab, which closes the dashboard,
++    // but without a grab OnDemand waits for the mouse to move.
++    Binding {
++        when: root.screenState.dashboard && Gemini.editing
++        target: root.WlrLayershell
++        property: "keyboardFocus"
++        value: focusGrab.active ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
++    }
++
+     StyledRect {
+         anchors.fill: parent
+         opacity: (root.screenState.session && Config.session.enabled) || panels.popouts.detachedMode !== "" ? 0.5 : 0

@@ -9,12 +9,17 @@ Tested with `caelestia-shell` 2.6.0 on CachyOS. This is a personal project, with
 | Module | Effect |
 |---|---|
 | `battery` | shows the battery level as a filled card in the bar popout. This card and the one in the Performance tab turn green while plugged in, with a moving shine while charging |
+| `gemini` | adds a Gemini tab to the dashboard, to chat with Google's AI, with images, a choice of model and of thinking level |
 | `hourlyweather` | adds a button to the Weather tab that switches between the 7 days and the next 24 hours, with a temperature curve. The hourly forecast, also on the lock screen, starts at the right hour when the location is in another time zone |
 | `notes` | adds a Notes tab to the dashboard, with several notes that can be pinned |
 
 In `notes`, type `- ` at the start of a line for a bullet, or `[] ` for a checkbox. Enter continues the list, and ends it on an empty item. The button next to the title also adds or removes a checkbox.
 
 It saves within a second of each change, unencrypted, in `~/.local/share/caelestia/notes.json`. Removing the module keeps this file. Stop the shell before editing it by hand, or your changes will be overwritten.
+
+`gemini` needs an API key from [Google AI Studio](https://aistudio.google.com/apikey). Save it alone, unencrypted, in `~/.config/caelestia/gemini-api-key`, readable only by you (`chmod 600`). The tab sees it the next time the dashboard opens. With a free key, Google may use what you send to improve its products. A Google AI Pro or Ultra subscription doesn't pay for API calls directly, but its monthly Google Cloud credits can.
+
+In `gemini`, Enter sends and Shift+Enter starts a new line. Ctrl+V pastes an image from the clipboard, and the clip button picks an image file. The chat is sent to Google, and only kept in memory: it is lost when the shell restarts, or with the button that starts a new chat. The model list comes from the API, without the models for images, speech or embeddings.
 
 ## Install
 
