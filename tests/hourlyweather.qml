@@ -118,7 +118,7 @@ ShellRoot {
             }
 
             function init(): void {
-                Weather.timeShift = 0;
+                Weather.utcOffset = -new Date().getTimezoneOffset() * 60;
                 setHours(0, Array.from({
                     length: 48
                 }, (_, i) => i % 12));
@@ -158,8 +158,9 @@ ShellRoot {
 
             // The forecast is in the local time of the location.
             function test_other_timezone(): void {
+                const here = Weather.utcOffset;
                 for (const shift of [8, -6]) {
-                    Weather.timeShift = shift * 3600000;
+                    Weather.utcOffset = here + shift * 3600;
                     setHours(shift - 5, Array(48).fill(0));
                     check(strip().hours.length, 24);
                     check(strip().date(strip().hours[0]).getHours(), new Date(Date.now() + shift * 3600000).getHours());
