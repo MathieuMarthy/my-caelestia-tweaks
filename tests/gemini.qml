@@ -476,6 +476,8 @@ esac
                     }
                 ]));
                 check(Gemini.messages.get(0).images, `data:image/png;base64,${png}`);
+                const list = find(tab(), i => i instanceof StyledListView);
+                check(!!find(list, i => i.visible && i instanceof Image && i.width > 0), true); // shown in the chat
                 // An image alone can be sent.
                 Gemini.attachFile(`${dir}/image.png`);
                 tryVerify(() => Gemini.attachments.length === 1);
