@@ -13,7 +13,7 @@ Flickable {
     id: root
 
     // The service only refreshes while the computer is awake, so after a suspend its list can start with past hours.
-    readonly property var hours: Weather.hourlyForecast.filter(h => date(h) > Date.now() - 3600000).slice(0, 24)
+    readonly property var hours: Weather.hourlyForecast.filter(h => date(h) > Weather.localNow() - 3600000).slice(0, 24)
     readonly property real maxTemp: Math.max(...hours.map(h => h.tempC))
     readonly property real tempRange: maxTemp - Math.min(...hours.map(h => h.tempC)) || 1
 

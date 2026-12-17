@@ -31,8 +31,8 @@ check_modules() (
         test=$shell/test-$module.qml
         cp "tests/$module.qml" "$test" || return 1
         # Errors in the files of the modules also fail, as "@path/File.qml[line]: TypeError: ...".
-        # --foreground lets Ctrl-C stop the test.
-        if HOME=$sandbox/home XDG_CONFIG_HOME=$sandbox/config XDG_RUNTIME_DIR=$sandbox QT_QPA_PLATFORM=xcb \
+        # --foreground lets Ctrl-C stop the test. The time zone is not the container's UTC, which would hide mistakes.
+        if TZ=America/New_York HOME=$sandbox/home XDG_CONFIG_HOME=$sandbox/config XDG_RUNTIME_DIR=$sandbox QT_QPA_PLATFORM=xcb \
             timeout --foreground 120 dbus-run-session xvfb-run -a qs -p "$test" &> "$sandbox/log" &&
             grep -F PASS "$sandbox/log" && ! grep 'Error: ' "$sandbox/log" | grep -F -f "$sandbox/changed"; then
             continue

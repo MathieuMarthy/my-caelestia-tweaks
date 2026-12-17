@@ -8,7 +8,7 @@ Tested with `caelestia-shell` 2.6.0 on CachyOS. This is a personal project, with
 
 | Module | Effect |
 |---|---|
-| `hourlyweather` | adds a button to the Weather tab that switches between the 7 days and the next 24 hours, with a temperature curve |
+| `hourlyweather` | adds a button to the Weather tab that switches between the 7 days and the next 24 hours, with a temperature curve. The hourly forecast, also on the lock screen, starts at the right hour when the location is in another time zone |
 | `notes` | adds a Notes tab to the dashboard, with several notes that can be pinned |
 
 In `notes`, type `- ` at the start of a line for a bullet, or `[] ` for a checkbox. Enter continues the list, and ends it on an empty item. The button next to the title also adds or removes a checkbox.

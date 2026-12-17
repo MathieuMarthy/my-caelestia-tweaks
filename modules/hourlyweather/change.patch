@@ -51,3 +51,37 @@ index 20420c4..e10664c 100644
              spacing: Tokens.spacing.medium
  
              Repeater {
+diff --git a/services/Weather.qml b/services/Weather.qml
+index 3df5df9..73a57c1 100644
+--- a/services/Weather.qml
++++ b/services/Weather.qml
+@@ -16,6 +16,7 @@ Singleton {
+     property var cc
+     property list<var> forecast
+     property list<var> hourlyForecast
++    property int utcOffset // Of the location, in seconds
+ 
+     property bool ipApiRequestPending: false
+     property double ipApiBlockedUntil: 0
+@@ -33,6 +34,11 @@ Singleton {
+ 
+     readonly property var cachedCities: new Map()
+ 
++    // The time at the location, comparable with the forecast's times once they are read as the computer's.
++    function localNow(): real {
++        return Date.now() + (utcOffset + new Date().getTimezoneOffset() * 60) * 1000;
++    }
++
+     function formatTemp(temp: var, compact = false): string {
+         const unit = GlobalConfig.services.weatherUnits;
+         const value = temp !== undefined ? Math.round(Units.toTemperature(temp, unit)) : "--";
+@@ -260,7 +266,8 @@ Singleton {
+             forecast = forecastList;
+ 
+             const hourlyList = [];
+-            const now = new Date();
++            utcOffset = json.utc_offset_seconds;
++            const now = localNow();
+             for (let i = 0; i < json.hourly.time.length; i++) {
+                 const time = new Date(json.hourly.time[i].replace("T", " "));
+ 
