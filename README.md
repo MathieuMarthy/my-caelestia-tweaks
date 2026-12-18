@@ -6,20 +6,39 @@ Tested with `caelestia-shell` 2.6.0 on CachyOS. This is a personal project, with
 
 ## Modules
 
-| Module | Effect |
-|---|---|
-| `aichat` | adds an AI chat tab to the dashboard, for now with Google's Gemini, with images, a choice of model and of thinking level |
-| `battery` | shows the battery level as a filled card in the bar popout. This card and the one in the Performance tab turn green while plugged in, with a moving shine while charging |
-| `hourlyweather` | adds a button to the Weather tab that switches between the 7 days and the next 24 hours, with a temperature curve. The hourly forecast, also on the lock screen, starts at the right hour when the location is in another time zone |
-| `notes` | adds a Notes tab to the dashboard, with several notes that can be pinned |
+The demos below run in the real caelestia, with made-up data.
 
-In `notes`, type `- ` at the start of a line for a bullet, or `[] ` for a checkbox. Enter continues the list, and ends it on an empty item. The button next to the title also adds or removes a checkbox.
+### aichat
 
-It saves within a second of each change, unencrypted, in `~/.local/share/caelestia/notes.json`. Removing the module keeps this file. Stop the shell before editing it by hand, or your changes will be overwritten.
+Adds an AI chat tab to the dashboard, for now with Google's Gemini, with images, a choice of model and of thinking level.
 
-`aichat` needs an API key from [Google AI Studio](https://aistudio.google.com/apikey). Save it alone, unencrypted, in `~/.config/caelestia/gemini-api-key`, readable only by you (`chmod 600`). The tab sees it the next time the dashboard opens. With a free key, Google may use what you send to improve its products. A Google AI Pro or Ultra subscription doesn't pay for API calls directly, but its monthly Google Cloud credits can.
+![aichat: a question, the answer streamed in, then another thinking level and model](docs/aichat.gif)
 
-In `aichat`, Enter sends and Shift+Enter starts a new line. Ctrl+V pastes an image from the clipboard, and the clip button picks an image file. The last model and thinking level chosen are saved in `~/.local/state/caelestia/aichat.json`. The chat is sent to Google, and only kept in memory: it is lost when the shell restarts, or with the button that starts a new chat. The whole chat is sent with each message, images included, so a chat holds about 13 MB of images. The model list comes from the API each time the shell starts, without the models for images, speech or embeddings, those that can't think, and Gemini 2 and older, which don't take a thinking level. A few models don't accept every level: Gemini then says so, and the message comes back in the input.
+It needs an API key from [Google AI Studio](https://aistudio.google.com/apikey). Save it alone, unencrypted, in `~/.config/caelestia/gemini-api-key`, readable only by you (`chmod 600`). The tab sees it the next time the dashboard opens. With a free key, Google may use what you send to improve its products. A Google AI Pro or Ultra subscription doesn't pay for API calls directly, but its monthly Google Cloud credits can.
+
+Enter sends and Shift+Enter starts a new line. Ctrl+V pastes an image from the clipboard, and the clip button picks an image file. The last model and thinking level chosen are saved in `~/.local/state/caelestia/aichat.json`. The chat is sent to Google, and only kept in memory: it is lost when the shell restarts, or with the button that starts a new chat. The whole chat is sent with each message, images included, so a chat holds about 13 MB of images. The model list comes from the API each time the shell starts, without the models for images, speech or embeddings, those that can't think, and Gemini 2 and older, which don't take a thinking level. A few models don't accept every level: Gemini then says so, and the message comes back in the input.
+
+### battery
+
+Shows the battery level as a filled card in the bar popout. This card and the one in the Performance tab turn green while plugged in, with a moving shine while charging.
+
+![battery: the popout card and the Performance tab card, unplugged, then charging, then unplugged again](docs/battery.gif)
+
+### hourlyweather
+
+Adds a button to the Weather tab that switches between the 7 days and the next 24 hours, with a temperature curve. The hourly forecast, also on the lock screen, starts at the right hour when the location is in another time zone.
+
+![hourlyweather: the button switches to the next 24 hours, which scroll sideways, then back to the 7 days](docs/hourlyweather.gif)
+
+### notes
+
+Adds a Notes tab to the dashboard, with several notes that can be pinned.
+
+![notes: a new note with a bulleted list and checkboxes, then a note pinned to the top](docs/notes.gif)
+
+Type `- ` at the start of a line for a bullet, or `[] ` for a checkbox. Enter continues the list, and ends it on an empty item. Click a box to tick it. The button next to the title also adds or removes a checkbox.
+
+The tab saves within a second of each change, unencrypted, in `~/.local/share/caelestia/notes.json`. Removing the module keeps this file. Stop the shell before editing it by hand, or your changes will be overwritten.
 
 ## Install
 
