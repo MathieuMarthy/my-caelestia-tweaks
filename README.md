@@ -96,7 +96,7 @@ The tab saves within a second of each change, unencrypted, in `~/.local/share/ca
 
 Adds an icon to the status icons of the bar when there are updates: packages, AUR, caelestia dots, Flatpak and firmware. Hover it for the number of updates of each source and a button that installs them all in a terminal. The details list each update, with a button that installs only those of the selected source. Firmware, such as the BIOS, has its own button there, and a dot on the icon.
 
-It checks every two hours, and after each update started from the panel. `caelestia shell updates check` does it too. When a check fails, for example offline, the last known updates stay and the panel says so. The icon stays hidden if there were none.
+It checks half a minute after the shell starts, then every two hours, and after each update started from the panel. Until the first check, it shows the result of the last one, kept in `~/.local/state/caelestia/updates.json`. `caelestia shell updates check` does it too. When a check fails, for example offline, the last known updates stay and the panel says so. The icon stays hidden if there were none.
 
 By default, it uses `checkupdates` (from `pacman-contrib`), `paru`, `git`, `flatpak` and `fwupdmgr`, and leaves out the sources whose tool is not installed. To find new firmware, fwupd also needs its list to be refreshed: `sudo systemctl enable --now fwupd-refresh.timer`.
 

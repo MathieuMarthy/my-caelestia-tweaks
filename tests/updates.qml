@@ -139,7 +139,7 @@ ShellRoot {
             function source(name: string, options: var): var {
                 return Object.assign({
                     name,
-                    check: `echo x >> '${dir}/${name}.runs'; cat '${dir}/${name}'; cat '${dir}/${name}.err' >&2; exit $(cat '${dir}/${name}.code')`
+                    check: `echo x >> '${dir}/${name}.runs'; sleep $(cat '${dir}/${name}.delay' 2> /dev/null || echo 0); cat '${dir}/${name}'; cat '${dir}/${name}.err' >&2; exit $(cat '${dir}/${name}.code')`
                 }, options);
             }
 
@@ -274,10 +274,11 @@ ShellRoot {
 
             // A broken file when the shell starts, so the timer ends without a check.
             function configFixedLate(): void {
+                check(Updates.checked, false);
                 Updates.timer.stop();
                 Updates.configText = "";
                 Updates.load(read(`${Quickshell.shellDir}/assets/updates.json`), false);
-                tryVerify(() => !isNaN(Updates.lastCheck.getTime()));
+                tryVerify(() => Updates.checked);
             }
 
             // The container has none of them, and no home folder.
@@ -516,8 +517,10 @@ ShellRoot {
             // A check asked during another one, such as at the end of an update, is not lost.
             function test_check_during_a_check(): void {
                 const before = runs("Pacman");
+                write("Pacman.delay", "0.3");
                 Updates.check();
                 tryVerify(() => Updates.checking);
+                write("Pacman.delay", "0");
                 Updates.check();
                 Updates.check();
                 tryVerify(() => !Updates.checking && !Updates.checkAgain);
@@ -547,6 +550,25 @@ ShellRoot {
                 openDetails();
                 check(button("Update all"), null);
                 check(button("Update Pacman"), null);
+            }
+
+            // As when the shell starts, the sources are created with what the last check found.
+            function test_y_saved(): void {
+                configure([source("Pacman", {})]);
+                write(`${Paths.config}/updates.json`, JSON.stringify({
+                    sources: [
+                        {
+                            name: "Pacman",
+                            check: "sleep 2; echo new"
+                        }
+                    ]
+                }));
+                Updates.check();
+                tryVerify(() => Updates.config.sources[0].check.startsWith("sleep"));
+                check(Updates.count, 2);
+                check(icon().height > 10, true);
+                tryVerify(() => Updates.count === 1);
+                tryVerify(() => JSON.parse(read(`${Paths.state}/updates.json`)).updates.Pacman[0].name === "new");
             }
 
             // A wrong interval must not make the checks follow each other without a pause.

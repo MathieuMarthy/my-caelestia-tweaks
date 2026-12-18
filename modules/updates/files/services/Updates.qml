@@ -32,7 +32,16 @@ Singleton {
     readonly property bool checking: variants.instances.some(s => s.running)
     property bool checkAgain
     property bool retried
-    property date lastCheck
+    property bool checked // since the shell started
+    property date lastCheck: saved.date ? new Date(saved.date) : new Date(NaN)
+    // The result of the last check, shown until the first one ends when the shell starts.
+    readonly property var saved: {
+        try {
+            return JSON.parse(savedFile.text());
+        } catch (e) {
+            return {};
+        }
+    }
     readonly property alias timer: timer
 
     // Replaced by the tests.
@@ -82,7 +91,7 @@ Singleton {
             return;
         }
         // The timer makes the first check, unless there was no readable config by then.
-        if (!timer.running || checking || !isNaN(lastCheck.getTime()))
+        if (!timer.running || checking || checked)
             Qt.callLater(check);
     }
 
@@ -112,7 +121,14 @@ Singleton {
     onCheckingChanged: {
         if (checking)
             return;
+        checked = true;
         lastCheck = new Date();
+        savedFile.setText(JSON.stringify({
+            date: lastCheck,
+            updates: sources.reduce((all, s) => Object.assign(all, {
+                    [s.modelData.name]: s.updates
+                }), {})
+        }));
         // Tries again soon, but only once, for a check made before the network is up.
         const failed = sources.some(s => s.error);
         timer.interval = (failed && !retried ? 5 : Math.max(5, Number(config.interval) || 120)) * 60000;
@@ -139,7 +155,7 @@ Singleton {
 
         Process {
             required property var modelData
-            property list<var> updates
+            property list<var> updates: root.saved.updates?.[modelData.name] ?? []
             property string error
             property bool available: true
 
@@ -178,6 +194,14 @@ Singleton {
 
         path: `${Quickshell.shellDir}/assets/updates.json`
         blockLoading: true
+    }
+
+    FileView {
+        id: savedFile
+
+        path: `${Paths.state}/updates.json`
+        blockLoading: true
+        printErrors: false
     }
 
     FileView {
