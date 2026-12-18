@@ -52,6 +52,8 @@ Singleton {
     property int sameReads // since it last changed
     readonly property bool updating: run.status === "running"
     readonly property bool failed: run.status === "failed"
+    // Why the user should look at the terminal, if they should.
+    readonly property string attention: failed ? "failed" : updating && run.waiting ? "waiting" : ""
     readonly property bool terminalShown: Hypr.focusedSpecialWorkspace?.name === "special:updates"
     // The request for the password, until it is answered.
     property string answered
@@ -62,6 +64,7 @@ Singleton {
     property bool onBattery: UPower.onBattery
     property bool hasPasswordWindow: true // it needs Wayland
     property string notifier: "notify-send"
+    readonly property list<string> notifyCommand: [notifier, "-a", "caelestia-shell", "-i", "system-software-update"]
     property var dispatch: request => Hypr.dispatch(request)
 
     function check(): void {
@@ -109,13 +112,29 @@ Singleton {
         runText = text;
         sameReads = 0;
         run = JSON.parse(text);
-        if (((run.waiting && !before.waiting) || (failed && before.status !== "failed")) && !terminalShown)
-            toggleTerminal();
         if (before.status !== "running" || updating)
             return;
         check();
-        if (run.status === "done" || (failed && run.review.length))
-            Quickshell.execDetached([notifier, "-a", "caelestia-shell", "-i", "system-software-update", failed ? Tr.tr("Update failed") : Tr.tr("Updates installed"), run.review.length ? Tr.tr("Configuration files to review:\n%1").arg(run.review.join("\n")) : ""]);
+        if (run.status === "done")
+            Quickshell.execDetached([...notifyCommand, Tr.tr("Updates installed"), reviewText()]);
+    }
+
+    function reviewText(): string {
+        return run.review.length ? Tr.tr("Configuration files to review:\n%1").arg(run.review.join("\n")) : "";
+    }
+
+    // The terminal would cover what the user is doing, so a notification offers to show it.
+    function callUser(): void {
+        if (notice.running) {
+            notice.signal(2); // closes the notification, then this runs again
+            return;
+        }
+        if (attention && attention !== notice.about && !terminalShown) {
+            const text = failed ? [Tr.tr("Update failed"), [...run.failed, reviewText()].filter(t => t).join("\n")] : [Tr.tr("The update needs your answer"), run.label];
+            notice.command = [...notifyCommand, "-t", "30000", "-A", `show=${Tr.tr("Show terminal")}`, "--", ...text];
+            notice.running = true;
+        }
+        notice.about = attention;
     }
 
     // An update started before the shell was restarted, which may have ended in the meantime.
@@ -192,6 +211,7 @@ Singleton {
         });
     }
 
+    onAttentionChanged: callUser()
     onCheckingChanged: {
         if (checking)
             return;
@@ -232,7 +252,7 @@ Singleton {
         onTriggered: root.readRun()
     }
 
-    // Hyprland doesn't say at once whether the terminal is visible.
+    // Neither Hyprland's data nor the notifications are ready at once.
     Timer {
         interval: 3000
         running: true
@@ -242,6 +262,22 @@ Singleton {
     LazyLoader {
         active: root.hasPasswordWindow && root.ask !== ""
         source: Qt.resolvedUrl("../modules/bar/popouts/UpdatesPasswordWindow.qml")
+    }
+
+    Process {
+        id: notice
+
+        property string about
+
+        onExited: {
+            if (clicked.text.trim() === "show" && root.attention && !root.terminalShown)
+                root.toggleTerminal();
+            root.callUser();
+        }
+
+        stdout: StdioCollector {
+            id: clicked
+        }
     }
 
     // Through a pipe, so the password is never in a file or in the list of processes.

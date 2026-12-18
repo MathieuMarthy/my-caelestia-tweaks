@@ -107,7 +107,11 @@ ShellRoot {
             }
 
             function icon(): Item {
-                return find(bar, i => i.text === "deployed_code_update").parent;
+                return glyph().parent;
+            }
+
+            function glyph(): MaterialIcon {
+                return find(bar, i => i instanceof MaterialIcon && i.text.startsWith("deployed_code_")) as MaterialIcon;
             }
 
             function write(name: string, text: string): void {
@@ -306,7 +310,10 @@ ShellRoot {
                 Updates.terminal = ["sh", "-c", `exec "$@" <> '${dir}/keys' > '${dir}/terminal' 2>&1`, "sh"];
                 Updates.dispatch = hyprland;
                 Updates.hasPasswordWindow = false;
-                write("notify", `#!/bin/sh\necho "$@" > '${dir}/notified'\n`);
+                write("notify", `#!/bin/sh\necho "$@" > '${dir}/notified'
+                    case "$*" in *show=*) ;; *) exit ;; esac
+                    trap "echo closed > '${dir}/closed'; exit" INT
+                    while sleep 0.1; do mv '${dir}/click' '${dir}/clicked' 2> /dev/null && echo show && exit; done\n`);
                 exec("chmod", "+x", `${dir}/notify`);
                 Updates.notifier = `${dir}/notify`;
                 for (const name in test)
@@ -454,14 +461,15 @@ ShellRoot {
                 tryVerify(() => Updates.count === 3);
                 check(read("updated").trim(), "system\nflatpak");
                 check(runs("Pacman"), before + 1);
-                // The one of Flatpak fails, so the terminal appears and stays.
+                // The one of Flatpak fails. The terminal stays, but doesn't cover the screen.
                 check(shows("Update failed"), true);
                 check(shows(`echo flatpak >> '${dir}/updated'; false`), true);
-                check(toggles, 1);
+                check(toggles, 0);
+                tryVerify(() => read("notified").includes("Update failed echo flatpak"));
                 check(read("terminal").includes("These commands failed"), true);
                 check(button("Update all").disabled, false);
                 mouseClick(button("Show terminal"));
-                check(toggles, 2);
+                check(toggles, 1);
                 type("\n");
                 tryVerify(() => !shows("Update failed"));
             }
@@ -489,11 +497,13 @@ ShellRoot {
 
             function test_question(): void {
                 hover();
+                write("closed", "\n");
                 Updates.update(["printf 'Remove b? [y/N] '; read -r a; echo \"got=$a\"; sleep 1"]);
                 tryVerify(() => shows("Waiting for your answer"));
-                check(toggles, 1);
+                check(glyph().text, "deployed_code_alert");
+                tryVerify(() => read("notified").includes("The update needs your answer Remove b? [y/N]"));
                 wait(1000);
-                check(toggles, 1);
+                check(toggles, 0);
                 openDetails();
                 check(shows("Waiting for your answer"), true);
                 check(button("Update Pacman").disabled, true);
@@ -502,7 +512,24 @@ ShellRoot {
                 tryVerify(() => shows("Updating..."));
                 tryVerify(() => !Updates.updating);
                 check(read("terminal").includes("got=y"), true);
+                check(glyph().text, "deployed_code_update");
+                tryVerify(() => read("closed") === "closed\n");
                 check(Updates.failed, false);
+            }
+
+            // Once for each question, and once more for the failure.
+            function test_click_on_the_notification(): void {
+                Updates.update(["printf 'a? '; read -r a; printf 'b? '; read -r a; false"]);
+                tryVerify(() => read("notified").includes("answer a?"));
+                write("click", "\n");
+                tryVerify(() => toggles === 1);
+                type("\n");
+                tryVerify(() => read("notified").includes("answer b?"));
+                type("\n");
+                tryVerify(() => read("notified").includes("Update failed"));
+                check(glyph().text, "deployed_code_alert");
+                write("click", "\n");
+                tryVerify(() => toggles === 2);
             }
 
             function test_password(): void {
@@ -564,7 +591,7 @@ ShellRoot {
             function test_failure_with_files_to_review(): void {
                 Updates.update(["echo /etc/a.conf.pacnew; false"]);
                 tryVerify(() => Updates.failed);
-                tryVerify(() => read("notified").includes("Update failed Configuration files to review:\n/etc/a.conf.pacnew"));
+                tryVerify(() => read("notified").includes("false\nConfiguration files to review:\n/etc/a.conf.pacnew"));
             }
 
             function test_killed_terminal(): void {

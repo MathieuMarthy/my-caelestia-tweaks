@@ -13,9 +13,9 @@ Item {
     implicitWidth: icon.implicitWidth
     implicitHeight: Math.round(icon.implicitHeight * shown)
 
-    // Pulses during an update.
+    // Pulses during an update, until it needs the user.
     SequentialAnimation on opacity {
-        running: Updates.updating
+        running: Updates.updating && !Updates.attention
         loops: Animation.Infinite
         onStopped: root.opacity = 1
 
@@ -43,8 +43,8 @@ Item {
         anchors.centerIn: parent
         scale: 0.5 + root.shown / 2
         opacity: root.shown
-        text: "deployed_code_update"
-        color: root.colour
+        text: Updates.attention ? "deployed_code_alert" : "deployed_code_update"
+        color: Updates.attention ? Colours.palette.m3error : root.colour
         fill: 1
 
         // For an update that is not part of "Update all", such as the BIOS.
