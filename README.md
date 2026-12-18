@@ -25,6 +25,12 @@ Small vibe-codded modules for [caelestia shell](https://github.com/caelestia-dot
 <img src="./docs/notes.gif" width="100%" style="border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.3);"/>
 </td>
 </tr>
+<tr>
+<td align="center" colspan="2" style="padding: 15px; border: none;">
+<b>Updates</b><br><br>
+<img src="./docs/updates.gif" width="50%" style="border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.3);"/>
+</td>
+</tr>
 </table>
 </div>
 
