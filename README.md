@@ -1,12 +1,10 @@
-# my-caelestia-tweaks
+# My Caelestia tweaks
 
-My small UI changes to the [caelestia shell](https://github.com/caelestia-dots/shell), as independent modules.
-
-Tested with `caelestia-shell` 2.6.0 on CachyOS. This is a personal project, with no guarantee of maintenance.
+Small vibe-codded modules for [caelestia shell](https://github.com/caelestia-dots/shell)
+No guarantee of maintenance
 
 ## Modules
 
-The demos below run in the real caelestia, with made-up data.
 
 ### aichat
 
