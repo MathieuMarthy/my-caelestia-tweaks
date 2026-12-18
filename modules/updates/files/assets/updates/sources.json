@@ -25,7 +25,7 @@
         {
             "name": "Flatpak",
             "icon": "apps",
-            "check": "flatpak remote-ls --updates --columns=name,version",
+            "check": "for i in system user; do all=$(flatpak remote-ls --$i --updates --columns=application,branch,name,version) || exit; [ -n \"$all\" ] || continue; plan=$(echo n | LC_ALL=C flatpak update --$i) || case $plan in *Proceed*) ;; *) exit 1 ;; esac; printf '%s\\n' \"$plan\" \"$all\" | awk -F '\\t' '$1 ~ /^ *[0-9]+\\.$/ && $(NF - 2) == \"u\" { planned[$3, $(NF - 3)] = 1 } ($1, $2) in planned { print $3 \"\\t\" $4 }'; done",
             "update": "flatpak update"
         },
         {

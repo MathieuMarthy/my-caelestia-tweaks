@@ -364,7 +364,26 @@ ShellRoot {
                     [ "$*" = "-Qua --nodevel" ] && echo "yay 1 -> 2" || { echo "error: timed out" >&2; exit 1; }' > bin/paru
                     chmod +x bin/paru
                     [ "$(sh -c "$3" 2>&1)" = "yay 1 -> 2" ]
-                `, "sh", dir, command("Caelestia"), command("AUR"));
+
+                    # remote-ls also lists the masked updates, which flatpak update leaves out.
+                    echo '#!/bin/sh
+                    case "$*" in
+                        "remote-ls --system "*) printf "org.a.App\\tstable\\tApp\\t2.0\\norg.a.Platform\\t1\\tPlatform\\norg.a.Platform\\t2\\tPlatform\\t2.1\\n" ;;
+                        "remote-ls --user "*) printf "org.a.Platform\\t1\\tPlatform\\norg.a.Ext\\t1\\tExt\\n" ;;
+                        "update --system") read -r answer; [ "$answer" = n ] || exit 2
+                            printf "\\n 1.\\t   \\torg.a.App\\tx86_64\\tstable\\tu\\tflathub\\t< 1 MB\\n 2.\\t   \\torg.a.Platform\\ti386\\t2\\tu\\tflathub\\t< 1 MB\\n\\nProceed with these changes to the system installation? [Y/n]: n\\n"; exit 1 ;;
+                        "update --user") # without the column of the arch, which is only there when they differ
+                            printf "\\n 1.\\t   \\torg.a.Ext\\t1\\tu\\tflathub\\t< 1 MB\\n\\nProceed with these changes to the user installation? [Y/n]: n\\n"; exit 1 ;;
+                    esac' > bin/flatpak
+                    chmod +x bin/flatpak
+                    [ "$(sh -c "$4")" = "$(printf 'App\\t2.0\\nPlatform\\t2.1\\nExt\\t')" ]
+
+                    # An error is still reported, such as a remote that does not answer.
+                    echo '#!/bin/sh
+                    [ "$1" = update ] && { echo "error: offline" >&2; exit 1; } || printf "org.a.App\\tstable\\tApp\\t2.0\\n"' > bin/flatpak
+                    ! error=$(sh -c "$4" 2>&1) || exit 1
+                    [ "$error" = "error: offline" ]
+                `, "sh", dir, command("Caelestia"), command("AUR"), command("Flatpak"));
             }
 
             function test_hidden_when_up_to_date(): void {
