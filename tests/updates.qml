@@ -193,7 +193,7 @@ ShellRoot {
                 Updates.onBattery = false;
                 reply("Pacman", "gdb 18.1-2.1 -> 18.1-3\nffmpeg 2:9.1-3.1 -> 2:9.1-4.1\n");
                 reply("AUR", "", "", 1);
-                reply("Dots", "feat(hypr): add a keybind\n");
+                reply("Caelestia", "feat(hypr): add a keybind\n");
                 reply("Flatpak", "LibreOffice\t26.8.3.1\nMesa (Extra)\t\n");
                 reply("Firmware", JSON.stringify({
                     Devices: []
@@ -245,11 +245,14 @@ ShellRoot {
                 attempt("defaults_without_the_tools", defaultsWithoutTheTools);
                 attempt("default_commands", defaultCommands);
                 configure([source("Pacman", {
-                        update: `echo system >> '${dir}/updated'`
+                        update: `echo pacman >> '${dir}/updated'`,
+                        updateAll: `echo system >> '${dir}/updated'`
                     }), source("AUR", {
-                        update: `echo system >> '${dir}/updated'`
-                    }), source("Dots", {
-                        update: `echo system >> '${dir}/updated'`
+                        update: `echo aur >> '${dir}/updated'`,
+                        updateAll: `echo system >> '${dir}/updated'`
+                    }), source("Caelestia", {
+                        update: `echo system >> '${dir}/updated'`,
+                        note: "Updates Pacman first"
                     }), source("Flatpak", {
                         update: `echo flatpak >> '${dir}/updated'; false`
                     }), source("Firmware", {
@@ -286,7 +289,7 @@ ShellRoot {
                 check(icon().height, 0);
             }
 
-            // With real git repositories, and fakes of the other tools.
+            // With real git repositories and a fake paru.
             function defaultCommands(): void {
                 const command = name => Updates.config.sources.find(s => s.name === name).check;
                 exec("sh", "-euc", `
@@ -302,28 +305,17 @@ ShellRoot {
                     git -C origin commit -qm 'fix: two' --allow-empty
                     [ "$(sh -c "$2")" = "$(printf 'fix: two\\nfeat: one')" ]
 
-                    cat > bin/flatpak << 'END'
-                    case $* in
-                        remotes*) printf 'flathub\\tsystem\\nflathub\\tuser\\nlocal-origin\\tuser,no-enumerate,no-gpg-verify\\n' ;;
-                        *--system*flathub) printf 'Mesa\\t26\\n' ;;
-                        *--user*flathub) printf 'LibreOffice\\t27\\n' ;;
-                        *) echo "error: no summary" >&2; exit 1 ;;
-                    esac
-END
-                    printf '#!/bin/sh\\n. "$0.sh"' > bin/run
-                    mv bin/flatpak bin/flatpak.sh && cp bin/run bin/flatpak && chmod +x bin/flatpak
-                    [ "$(sh -c "$3")" = "$(printf 'Mesa\\t26\\nLibreOffice\\t27')" ]
-
                     # A git package that doesn't answer must not hide the others.
-                    echo '[ "$*" = "-Qua --nodevel" ] && echo "yay 1 -> 2" || { echo "error: timed out" >&2; exit 1; }' > bin/paru.sh
-                    cp bin/run bin/paru && chmod +x bin/paru
-                    [ "$(sh -c "$4" 2>&1)" = "yay 1 -> 2" ]
-                `, "sh", dir, command("Dots"), command("Flatpak"), command("AUR"));
+                    echo '#!/bin/sh
+                    [ "$*" = "-Qua --nodevel" ] && echo "yay 1 -> 2" || { echo "error: timed out" >&2; exit 1; }' > bin/paru
+                    chmod +x bin/paru
+                    [ "$(sh -c "$3" 2>&1)" = "yay 1 -> 2" ]
+                `, "sh", dir, command("Caelestia"), command("AUR"));
             }
 
             function test_hidden_when_up_to_date(): void {
                 tryVerify(() => icon().height > 10);
-                for (const name of ["Pacman", "Dots", "Flatpak"])
+                for (const name of ["Pacman", "Caelestia", "Flatpak"])
                     reply(name, "");
                 refresh();
                 tryVerify(() => icon().height === 0);
@@ -336,8 +328,8 @@ END
                 hover();
                 check(popouts.currentName, "updates");
                 const counts = Updates.main.map(s => `${s.modelData.name} ${s.updates.length}`).join();
-                check(counts, "Pacman 2,AUR 0,Dots 1,Flatpak 2");
-                for (const name of ["Pacman", "AUR", "Dots", "Flatpak"])
+                check(counts, "Pacman 2,AUR 0,Caelestia 1,Flatpak 2");
+                for (const name of ["Pacman", "AUR", "Caelestia", "Flatpak"])
                     check(shows(name), true);
                 check(shows("Firmware"), false);
                 check(shows("Check failed"), false);
@@ -368,7 +360,7 @@ END
             }
 
             function test_only_bios(): void {
-                for (const name of ["Pacman", "Dots", "Flatpak"])
+                for (const name of ["Pacman", "Caelestia", "Flatpak"])
                     reply(name, "");
                 newBios();
                 hover();
@@ -418,9 +410,28 @@ END
                 check(read("terminal").includes("These commands failed"), true); // the one of Flatpak
             }
 
+            function test_update_one_source(): void {
+                openDetails();
+                write("updated", "\n");
+                check(shows("Updates Pacman first"), false);
+                mouseClick(button("AUR  0"));
+                wait(200);
+                check(button("Update AUR"), null);
+                mouseClick(button("Caelestia  1"));
+                wait(200);
+                check(shows("Updates Pacman first"), true);
+                check(!!button("Update Caelestia"), true);
+                mouseClick(button("Pacman  2"));
+                wait(200);
+                mouseClick(button("Update Pacman"));
+                check(popouts.detachedMode, "");
+                tryVerify(() => read("updated").trim() === "pacman");
+                tryVerify(() => read("terminal").includes("Update finished"));
+            }
+
             // The update of a source with nothing to update isn't run.
             function test_update_only_what_is_needed(): void {
-                for (const name of ["Pacman", "Dots"])
+                for (const name of ["Pacman", "Caelestia"])
                     reply(name, "");
                 refresh();
                 write("updated", "\n");
@@ -533,6 +544,7 @@ END
                 check(button("Update all"), null);
                 openDetails();
                 check(button("Update all"), null);
+                check(button("Update Pacman"), null);
             }
 
             // A wrong interval must not make the checks follow each other without a pause.

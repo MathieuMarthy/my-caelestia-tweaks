@@ -5,24 +5,27 @@
             "name": "Pacman",
             "icon": "deployed_code",
             "check": "checkupdates",
-            "update": "caelestia update"
+            "update": "sudo pacman -Syu",
+            "updateAll": "caelestia update"
         },
         {
             "name": "AUR",
             "icon": "inventory_2",
             "check": "paru -Qua 2> /dev/null || paru -Qua --nodevel",
-            "update": "caelestia update"
+            "update": "paru -Sua",
+            "updateAll": "caelestia update"
         },
         {
-            "name": "Dots",
+            "name": "Caelestia",
             "icon": "palette",
             "check": "cd \"${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/dots\" 2> /dev/null || exit 127; git fetch -q && git log --format=%s \"$(grep -oP '\"applied_rev\": *\"\\K\\w+' ../dots-state.json)..@{u}\"",
-            "update": "caelestia update"
+            "update": "caelestia update",
+            "note": "Updates Pacman and AUR first"
         },
         {
             "name": "Flatpak",
             "icon": "apps",
-            "check": "command -v flatpak > /dev/null || exit 127; flatpak remotes --columns=name,options | grep -v no-enumerate | while read -r name options; do flatpak remote-ls --updates --\"${options%%,*}\" --columns=name,version \"$name\" || exit 1; done",
+            "check": "flatpak remote-ls --updates --columns=name,version",
             "update": "flatpak update"
         },
         {

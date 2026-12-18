@@ -15,6 +15,7 @@ Item {
 
     property string current
     readonly property var source: Updates.listed.find(s => s.modelData.name === current) ?? Updates.listed.find(s => s.updates.length) ?? Updates.listed[0] ?? null
+    readonly property bool canUpdateSource: !!source && !source.modelData.separate && source.updates.length > 0 && !!source.modelData.update
 
     signal closed
 
@@ -117,7 +118,7 @@ Item {
                         disabledColour: Qt.alpha(Colours.palette.m3onTertiaryContainer, 0.1)
                         disabledOnColour: Qt.alpha(Colours.palette.m3onTertiaryContainer, 0.5)
                         onClicked: {
-                            Updates.update([card.modelData]);
+                            Updates.update([card.modelData.modelData.update]);
                             root.closed();
                         }
                     }
@@ -222,20 +223,31 @@ Item {
         }
 
         RowLayout {
-            visible: Updates.canUpdateAll
+            visible: Updates.allCommands.length > 0
+            spacing: Tokens.spacing.small
 
             StyledText {
                 Layout.fillWidth: true
-                text: Updates.separate.length ? Tr.tr("Without %1").arg(Updates.separate.map(s => s.updates.map(u => u.name).join(", ")).join(", ")) : ""
+                text: root.canUpdateSource && root.source.modelData.note ? root.source.modelData.note : Updates.separate.length ? Tr.tr("Without %1").arg(Updates.separate.map(s => s.updates.map(u => u.name).join(", ")).join(", ")) : ""
                 color: Colours.palette.m3onSurfaceVariant
-                elide: Text.ElideRight
+                wrapMode: Text.WordWrap
+            }
+
+            TextButton {
+                visible: root.canUpdateSource
+                type: TextButton.Tonal
+                text: Tr.tr("Update %1").arg(root.source?.modelData.name ?? "")
+                onClicked: {
+                    Updates.update([root.source.modelData.update]);
+                    root.closed();
+                }
             }
 
             IconTextButton {
                 icon: "download"
                 text: Tr.tr("Update all")
                 onClicked: {
-                    Updates.update(Updates.main);
+                    Updates.update(Updates.allCommands);
                     root.closed();
                 }
             }

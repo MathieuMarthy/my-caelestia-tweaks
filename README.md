@@ -94,23 +94,24 @@ The tab saves within a second of each change, unencrypted, in `~/.local/share/ca
 
 ### updates
 
-Adds an icon to the status icons of the bar when there are updates: packages, AUR, caelestia dots, Flatpak and firmware. Hover it for the number of updates of each source and a button that installs them all in a terminal. The details list each update. Firmware, such as the BIOS, has its own button there, and a dot on the icon.
+Adds an icon to the status icons of the bar when there are updates: packages, AUR, caelestia dots, Flatpak and firmware. Hover it for the number of updates of each source and a button that installs them all in a terminal. The details list each update, with a button that installs only those of the selected source. Firmware, such as the BIOS, has its own button there, and a dot on the icon.
 
 It checks every two hours, and after each update started from the panel. `caelestia shell updates check` does it too. When a check fails, for example offline, the last known updates stay and the panel says so. The icon stays hidden if there were none.
 
 By default, it uses `checkupdates` (from `pacman-contrib`), `paru`, `git`, `flatpak` and `fwupdmgr`, and leaves out the sources whose tool is not installed. To find new firmware, fwupd also needs its list to be refreshed: `sudo systemctl enable --now fwupd-refresh.timer`.
 
-To change the sources, copy `modules/updates/files/assets/updates.json` to `~/.config/caelestia/updates.json` and edit it. The next check reads it. Remove the sources you don't use: in your own file, a missing tool is an error. `caelestia update` only works if you installed the dots with `caelestia install`: otherwise, use `paru -Syu` for Pacman and AUR.
+To change the sources, copy `modules/updates/files/assets/updates.json` to `~/.config/caelestia/updates.json` and edit it. The next check reads it. Remove the sources you don't use: in your own file, a missing tool is an error. `caelestia update`, which "Update all" uses, only works if you installed the dots with `caelestia install`: otherwise, use `paru -Syu` for Pacman and AUR. It can't update the dots alone: it always updates Pacman and AUR first.
 
 | Key | Effect |
 |---|---|
 | `interval` | minutes between two checks, at least 5 |
 | `name`, `icon` | shown in the panel, with the name of a [Material Symbol](https://fonts.google.com/icons) |
 | `check` | shell command that prints one update per line: `name old -> new`, or a name and a version separated by a tab, or any text. The JSON of `fwupdmgr` works too. It has failed if it exits with an error code and prints an error |
-| `update` | shell command that installs them. "Update all" runs the commands in the order of the file, and only once when several sources have the same one |
+| `update` | shell command that installs the updates of this source |
+| `updateAll` | command that "Update all" runs instead of `update`. It runs the commands in the order of the file, and only once when several sources have the same one |
 | `separate` | `true` to leave it out of "Update all" and give it its own button |
 | `needsCharger` | `true` to turn that button off on battery |
-| `note` | text shown next to that button |
+| `note` | text shown next to the button of the source |
 
 ## How it works
 

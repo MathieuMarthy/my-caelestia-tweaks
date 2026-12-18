@@ -25,7 +25,8 @@ Singleton {
     readonly property list<var> separate: sources.filter(s => s.modelData.separate && s.updates.length)
     readonly property list<var> listed: sources.filter(s => !s.modelData.separate || s.error)
     readonly property int count: main.reduce((sum, s) => sum + s.updates.length, 0)
-    readonly property bool canUpdateAll: main.some(s => s.updates.length && s.modelData.update)
+    // The command that updates everything can be another one, shared by several sources, such as caelestia update.
+    readonly property list<string> allCommands: [...new Set(main.filter(s => s.updates.length).map(s => s.modelData.updateAll || s.modelData.update).filter(c => c))]
     readonly property bool hasUpdates: count > 0 || separate.length > 0
 
     readonly property bool checking: variants.instances.some(s => s.running)
@@ -49,11 +50,8 @@ Singleton {
             source.running = true;
     }
 
-    function update(sources: list<var>): void {
-        // Several sources can have the same command, such as caelestia update.
-        const commands = [...new Set(sources.filter(s => s.updates.length && s.modelData.update).map(s => s.modelData.update))];
-        if (commands.length)
-            Quickshell.execDetached([...terminal, "sh", `${Quickshell.shellDir}/assets/run_updates.sh`, Quickshell.processId, ...commands]);
+    function update(commands: list<string>): void {
+        Quickshell.execDetached([...terminal, "sh", `${Quickshell.shellDir}/assets/run_updates.sh`, Quickshell.processId, ...commands]);
     }
 
     function canUpdate(source: var): bool {

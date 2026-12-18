@@ -144,11 +144,11 @@ ColumnLayout {
 
     IconTextButton {
         Layout.fillWidth: true
-        visible: Updates.canUpdateAll
+        visible: Updates.allCommands.length > 0
         icon: "download"
         text: Tr.tr("Update all")
         onClicked: {
-            Updates.update(Updates.main);
+            Updates.update(Updates.allCommands);
             root.popouts.hasCurrent = false;
         }
     }
