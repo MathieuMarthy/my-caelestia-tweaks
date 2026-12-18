@@ -125,8 +125,11 @@ Singleton {
         lastCheck = new Date();
         savedFile.setText(JSON.stringify({
             date: lastCheck,
-            updates: sources.reduce((all, s) => Object.assign(all, {
-                    [s.modelData.name]: s.updates
+            sources: sources.reduce((all, s) => Object.assign(all, {
+                    [s.modelData.name]: {
+                        updates: s.updates,
+                        error: s.error
+                    }
                 }), {})
         }));
         // Tries again soon, but only once, for a check made before the network is up.
@@ -155,9 +158,10 @@ Singleton {
 
         Process {
             required property var modelData
-            property list<var> updates: root.saved.updates?.[modelData.name] ?? []
-            property string error
-            property bool available: true
+            readonly property var saved: root.saved.sources?.[modelData.name]
+            property list<var> updates: saved?.updates ?? []
+            property string error: saved?.error ?? ""
+            property bool available: root.customised || !root.saved.sources || !!saved
 
             command: ["timeout", "300", "sh", "-c", modelData.check]
             onExited: code => {

@@ -568,7 +568,19 @@ ShellRoot {
                 check(Updates.count, 2);
                 check(icon().height > 10, true);
                 tryVerify(() => Updates.count === 1);
-                tryVerify(() => JSON.parse(read(`${Paths.state}/updates.json`)).updates.Pacman[0].name === "new");
+                tryVerify(() => JSON.parse(read(`${Paths.state}/updates.json`)).sources.Pacman.updates[0].name === "new");
+            }
+
+            // A failed check still shows as failed, and a missing tool stays left out.
+            function test_y_saved_error(): void {
+                reply("AUR", "", "error: offline\n", 1);
+                configure([source("Pacman", {}), source("AUR", {})]);
+                const defaults = read(`${Quickshell.shellDir}/assets/updates.json`);
+                Updates.load(defaults, false);
+                check(Updates.sources.map(s => s.modelData.name).join(), "Pacman,AUR");
+                check(Updates.sources[1].error, "error: offline");
+                exec("rm", `${Paths.config}/updates.json`);
+                tryVerify(() => !Updates.sources.length); // checked again, without the tools
             }
 
             // A wrong interval must not make the checks follow each other without a pause.
