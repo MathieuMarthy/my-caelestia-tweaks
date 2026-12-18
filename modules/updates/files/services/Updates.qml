@@ -98,7 +98,7 @@ Singleton {
         const text = runFile.text();
         if (text === runText) {
             // It changes several times per second, unless the terminal was killed or didn't start.
-            if (updating && ++sameReads > 20) {
+            if (updating && ++sameReads > (run.pid ? 20 : 100)) {
                 run = {};
                 Toaster.toast(Tr.tr("Update interrupted"), Tr.tr("Its terminal doesn't answer"), "error", Toast.Error);
                 check();
@@ -114,8 +114,19 @@ Singleton {
         if (before.status !== "running" || updating)
             return;
         check();
-        if (run.status === "done")
-            Quickshell.execDetached([notifier, "-a", "caelestia-shell", "-i", "system-software-update", Tr.tr("Updates installed"), run.review.length ? Tr.tr("Configuration files to review:\n%1").arg(run.review.join("\n")) : ""]);
+        if (run.status === "done" || (failed && run.review.length))
+            Quickshell.execDetached([notifier, "-a", "caelestia-shell", "-i", "system-software-update", failed ? Tr.tr("Update failed") : Tr.tr("Updates installed"), run.review.length ? Tr.tr("Configuration files to review:\n%1").arg(run.review.join("\n")) : ""]);
+    }
+
+    // An update started before the shell was restarted, which may have ended in the meantime.
+    function resume(): void {
+        if (updating || !runFile.text())
+            return;
+        if (Date.now() / 1000 - JSON.parse(runFile.text()).time < 60)
+            run = {
+                status: "running"
+            };
+        readRun();
     }
 
     // An empty password cancels.
@@ -221,6 +232,13 @@ Singleton {
         onTriggered: root.readRun()
     }
 
+    // Hyprland doesn't say at once whether the terminal is visible.
+    Timer {
+        interval: 3000
+        running: true
+        onTriggered: root.resume()
+    }
+
     LazyLoader {
         active: root.hasPasswordWindow && root.ask !== ""
         source: Qt.resolvedUrl("../modules/bar/popouts/UpdatesPasswordWindow.qml")
@@ -314,12 +332,6 @@ Singleton {
         onFileChanged: reload()
         onLoaded: root.load(text(), true)
         onLoadFailed: root.load(defaultConfig.text(), false)
-    }
-
-    // An update started before the shell was restarted.
-    Component.onCompleted: {
-        if (runFile.text())
-            readRun();
     }
 
     IpcHandler {

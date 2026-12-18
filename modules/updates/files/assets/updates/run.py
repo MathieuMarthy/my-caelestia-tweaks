@@ -23,10 +23,15 @@ import tty
 ASSETS = os.path.dirname(os.path.abspath(__file__))
 TICK = 0.2  # seconds
 
-# The user already said yes to these by clicking "Update". Any other question is shown.
+# The user already said yes to these by clicking "Update". Any other question is shown, and so are the new permissions
+# of a Flatpak application.
 EXPECTED = re.compile(r"Proceed with (the )?(installation|these changes to the \w+ installation)\? \[Y/n\]:? *$")
-# The end of a line that waits for an answer, such as "[Y/n]", "password for me:" or "==>".
-QUESTION = re.compile(r"(\[[YyNn][^\]]*\]:?|[:?>]|\(END\)) *$")
+PERMISSIONS = re.compile(r"permissions:")
+# The end of a line that waits for an answer, such as "[Y/n]", "(y/N)", "password for me:", "==>" or "Press Enter".
+QUESTION = re.compile(
+    r"(\[[YyNn][^\]]*\]:?|\([^()]*\b[Yy]\b[^()]*\):?|[:?>]|\(END\)|\b[Pp]ress .*([Kk]ey|[Ee]nter|ENTER|RETURN).*) *$"
+)
+HEADER = "\x1b[1m==> "  # before each command
 ESCAPES = re.compile(r"\x1b(\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)?|[@-Z\\^_=>]|\([A-Z0-9])")
 DOWNLOAD = re.compile(r"Total +\( *\d+/\d+\).*?(\d+)%")  # pacman
 STEP = re.compile(r"\( *(\d+)/(\d+)\) (?:installing|upgrading|reinstalling|downgrading|removing) (\S+)")  # pacman
@@ -40,9 +45,10 @@ def run_all(commands, results):
     signal.signal(signal.SIGINT, lambda *_: stopped.append(True))
     for command in commands:
         if stopped:  # Ctrl-C cancels the next commands too
+            os.write(results, json.dumps(["failed", command]).encode() + b"\n")
             break
         os.write(results, json.dumps(["run", command]).encode() + b"\n")
-        print(f"\x1b[1m==> {command}\x1b[0m", flush=True)
+        print(f"{HEADER}{command}\x1b[0m", flush=True)
         if subprocess.run(["sh", "-c", command], check=False, close_fds=True).returncode:
             os.write(results, json.dumps(["failed", command]).encode() + b"\n")
         print(flush=True)
@@ -62,6 +68,7 @@ class Runner:
                 os.remove(os.path.join(folder, name))
         self.save()
 
+        os.environ["UPDATES_LC_ALL"] = os.environ.get("LC_ALL", "")  # for bin/qs
         os.environ["LC_ALL"] = "C.UTF-8"  # to recognise the output
         os.environ["PATH"] = f"{ASSETS}/bin:{os.environ['PATH']}"  # its sudo asks for the password in the shell
         os.environ["SUDO_ASKPASS"] = f"{ASSETS}/bin/askpass"
@@ -124,7 +131,6 @@ class Runner:
                 self.state["failed"].append(command)
             else:
                 self.state["command"] = command
-                self.raw = b""
 
     def ask(self):
         """The request of askpass, if sudo waits for the password."""
@@ -136,10 +142,14 @@ class Runner:
 
     def update(self):
         self.read_results()
-        text = ESCAPES.sub("", self.raw.decode(errors="replace"))
+        self.raw = self.raw[max(self.raw.rfind(HEADER.encode()), 0) :]  # without the previous command
+        text = self.raw.decode(errors="replace")
+        if text.startswith(HEADER):
+            text = text.partition("\n")[2]
+        text = ESCAPES.sub("", text)
         lines = [line.rstrip("\r").rsplit("\r", 1)[-1] for line in text.split("\n")]
         silence = time.monotonic() - self.last_output
-        if silence > TICK and EXPECTED.search(lines[-1]):
+        if silence > TICK and EXPECTED.search(lines[-1]) and not PERMISSIONS.search(text):
             os.write(self.terminal, b"\n")
             self.raw = b""
         ask = self.ask()

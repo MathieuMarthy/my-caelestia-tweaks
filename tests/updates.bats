@@ -63,7 +63,7 @@ wait_for() { # expression
 }
 
 @test "waits for the user at any other question" {
-    for question in ':: Proceed to review? [Y/n]: ' 'Remove b? [y/N] ' '==> ' 'Perform operation? [Y|n]: ' 'password for me: ' ':: '; do
+    for question in ':: Proceed to review? [Y/n]: ' 'Remove b? [y/N] ' '==> ' 'Perform operation? [Y|n]: ' 'password for me: ' ':: ' 'Ok to proceed? (y) ' 'Continue (y/N) ' 'Press Enter to continue...'; do
         rm -rf "$DIR" "$DIR.keys"
         start "printf '$question'; read -r a; echo answer=\$a"
         wait_for 's["status"] == "running" and s.get("waiting")'
@@ -152,4 +152,46 @@ wait_for() { # expression
     echo > "$DIR.keys"
     wait "$RUNNER" || true
     [[ $(state 's["status"]') == running ]]
+}
+
+@test "sees what a command asks as soon as it starts" {
+    start "echo one" "printf ':: Proceed with installation? [Y/n] '; read -r a" "printf 'Remove b? [y/N] '; read -r a"
+    wait_for 's.get("waiting") and s["label"] == "Remove b? [y/N]"'
+    echo > "$DIR.keys"
+    wait_for 's["status"] == "done"'
+}
+
+@test "doesn't accept the new permissions of a Flatpak application" {
+    start "echo 'New org.a.b permissions:'; echo '    ipc  network'; printf 'Proceed with these changes to the user installation? [Y/n]: '; read -r a"
+    wait_for 's.get("waiting")'
+    echo n > "$DIR.keys"
+    wait_for 's["status"] == "done"'
+}
+
+@test "a command that hides Ctrl-C doesn't make the update a success" {
+    start "trap 'exit 0' INT; echo ready; sleep 30 & wait" "echo next"
+    wait_for '"ready" in s.get("label", "")'
+    printf '\003' > "$DIR.keys"
+    wait_for 's["status"] == "failed" and s["failed"] == ["echo next"]'
+}
+
+@test "asks for one password at a time" {
+    start "\$SUDO_ASKPASS > '$DIR.1' & \$SUDO_ASKPASS > '$DIR.2'; wait"
+    for password in one two; do
+        wait_for 's.get("ask", "") != ""'
+        echo $password > "$DIR/password"
+        wait_for "'$password' in open('$DIR.1').read() + open('$DIR.2').read()"
+    done
+    wait_for 's["status"] == "done"'
+}
+
+@test "a shell restarted by an update doesn't keep its environment" {
+    mkdir "$DIR.bin"
+    printf '#!/bin/sh\necho "$@" > "%s"\nenv >> "%s"\n' "$DIR.env" "$DIR.env" > "$DIR.bin/qs"
+    chmod +x "$DIR.bin/qs"
+    LC_ALL='' PATH=$DIR.bin:$PATH start "qs -c caelestia"
+    wait_for 's["status"] == "done"'
+    [[ $(head -1 "$DIR.env") == "-c caelestia" ]]
+    grep -q "^PATH=$DIR.bin:" "$DIR.env"
+    run ! grep -E 'ASKPASS|^UPDATES|^LC_ALL' "$DIR.env"
 }

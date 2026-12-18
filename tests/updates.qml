@@ -544,9 +544,27 @@ ShellRoot {
                 Updates.runText = "";
                 wait(500);
                 check(Updates.updating, false);
-                Updates.readRun();
+                Updates.resume();
                 check(Updates.updating, true);
                 tryVerify(() => Updates.run.status === "done");
+            }
+
+            // The update ends while the shell restarts.
+            function test_restart_at_the_end(): void {
+                Updates.update(["true"]);
+                tryVerify(() => Updates.run.status === "done");
+                wait(300);
+                Updates.run = {};
+                Updates.runText = "";
+                write("notified", "\n");
+                Updates.resume();
+                tryVerify(() => read("notified").includes("Updates installed"));
+            }
+
+            function test_failure_with_files_to_review(): void {
+                Updates.update(["echo /etc/a.conf.pacnew; false"]);
+                tryVerify(() => Updates.failed);
+                tryVerify(() => read("notified").includes("Update failed Configuration files to review:\n/etc/a.conf.pacnew"));
             }
 
             function test_killed_terminal(): void {
