@@ -100,7 +100,7 @@ It checks every two hours, and after each update started from the panel. `caeles
 
 By default, it uses `checkupdates` (from `pacman-contrib`), `paru`, `git`, `flatpak` and `fwupdmgr`, and leaves out the sources whose tool is not installed. To find new firmware, fwupd also needs its list to be refreshed: `sudo systemctl enable --now fwupd-refresh.timer`.
 
-To change the sources, copy `modules/updates/files/assets/updates.json` to `~/.config/caelestia/updates.json` and edit it. The next check reads it. Remove the sources you don't use: in your own file, a missing tool is an error. `caelestia update`, which "Update all" uses, only works if you installed the dots with `caelestia install`: otherwise, use `paru -Syu` for Pacman and AUR. It can't update the dots alone: it always updates Pacman and AUR first.
+To change the sources, copy `modules/updates/files/assets/updates.json` to `~/.config/caelestia/updates.json` and edit it. The next check reads it. Remove the sources you don't use: in your own file, a missing tool is an error. `caelestia update`, which "Update all" uses, only works if you installed the dots with `caelestia install`: otherwise, set `updateAll` to `paru -Syu` for Pacman and AUR. It can't update the dots alone: it always updates Pacman and AUR first.
 
 | Key | Effect |
 |---|---|

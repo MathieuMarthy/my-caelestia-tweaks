@@ -421,6 +421,8 @@ ShellRoot {
                 wait(200);
                 check(shows("Updates Pacman first"), true);
                 check(!!button("Update Caelestia"), true);
+                newBios();
+                check(shows("Updates Pacman first\nWithout BIOS"), true);
                 mouseClick(button("Pacman  2"));
                 wait(200);
                 mouseClick(button("Update Pacman"));
@@ -431,14 +433,14 @@ ShellRoot {
 
             // The update of a source with nothing to update isn't run.
             function test_update_only_what_is_needed(): void {
-                for (const name of ["Pacman", "Caelestia"])
+                for (const name of ["Caelestia", "Flatpak"])
                     reply(name, "");
                 refresh();
                 write("updated", "\n");
                 openDetails();
                 mouseClick(button("Update all"));
                 check(popouts.detachedMode, "");
-                tryVerify(() => read("updated").trim() === "flatpak");
+                tryVerify(() => read("updated").trim() === "system");
             }
 
             // After Ctrl-C, the next commands aren't run, but the shell still checks again.

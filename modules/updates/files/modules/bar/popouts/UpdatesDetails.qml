@@ -228,7 +228,7 @@ Item {
 
             StyledText {
                 Layout.fillWidth: true
-                text: root.canUpdateSource && root.source.modelData.note ? root.source.modelData.note : Updates.separate.length ? Tr.tr("Without %1").arg(Updates.separate.map(s => s.updates.map(u => u.name).join(", ")).join(", ")) : ""
+                text: [root.canUpdateSource ? root.source.modelData.note : "", Updates.separate.length ? Tr.tr("Without %1").arg(Updates.separate.map(s => s.updates.map(u => u.name).join(", ")).join(", ")) : ""].filter(t => t).join("\n")
                 color: Colours.palette.m3onSurfaceVariant
                 wrapMode: Text.WordWrap
             }
