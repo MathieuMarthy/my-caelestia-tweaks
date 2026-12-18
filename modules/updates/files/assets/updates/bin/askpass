@@ -1,0 +1,19 @@
+#!/bin/sh
+# Run by sudo. Asks the shell for the password, which comes through a named pipe, and is never saved.
+umask 077
+cd "$UPDATES_DIR" || exit 1
+exec 9> lock && flock 9 || exit 1 # one request at a time
+trap 'rm -f ask password' EXIT
+trap 'exit 1' HUP INT TERM
+
+rm -f password
+mkfifo password || exit 1
+# sudo runs this again when the password is wrong.
+[ "$(cat asked 2> /dev/null)" = "$PPID" ] && try=retry || try=first
+echo "$PPID" > asked
+echo "$$ $try" > ask
+
+# shellcheck disable=SC2094 # the trap removes it, at the end
+IFS= read -r password < password
+rm -f ask
+[ -n "$password" ] && printf '%s\n' "$password"

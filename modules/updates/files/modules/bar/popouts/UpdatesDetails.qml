@@ -17,7 +17,15 @@ Item {
     readonly property var source: Updates.listed.find(s => s.modelData.name === current) ?? Updates.listed.find(s => s.updates.length) ?? Updates.listed[0] ?? null
     readonly property bool canUpdateSource: !!source && !source.modelData.separate && source.updates.length > 0 && !!source.modelData.update
 
+    readonly property bool asking: Updates.ask !== ""
+
     signal closed
+
+    // The details keep the keyboard, which the password needs.
+    onAskingChanged: {
+        if (asking)
+            closed();
+    }
 
     implicitWidth: 580
     implicitHeight: layout.implicitHeight + Tokens.padding.extraLarge * 2
@@ -60,6 +68,10 @@ Item {
                 icon: "close"
                 onClicked: root.closed()
             }
+        }
+
+        UpdatesProgress {
+            Layout.fillWidth: true
         }
 
         Repeater {
@@ -111,7 +123,7 @@ Item {
 
                     TextButton {
                         visible: !!card.modelData.modelData.update
-                        disabled: !card.ready
+                        disabled: !card.ready || Updates.updating
                         text: Tr.tr("Update %1").arg(card.modelData.updates.length === 1 ? card.modelData.updates[0].name : card.modelData.modelData.name)
                         inactiveColour: Colours.palette.m3onTertiaryContainer
                         inactiveOnColour: Colours.palette.m3tertiaryContainer
@@ -236,6 +248,7 @@ Item {
             TextButton {
                 visible: root.canUpdateSource
                 type: TextButton.Tonal
+                disabled: Updates.updating
                 text: Tr.tr("Update %1").arg(root.source?.modelData.name ?? "")
                 onClicked: {
                     Updates.update([root.source.modelData.update]);
@@ -246,6 +259,7 @@ Item {
             IconTextButton {
                 icon: "download"
                 text: Tr.tr("Update all")
+                disabled: Updates.updating
                 onClicked: {
                     Updates.update(Updates.allCommands);
                     root.closed();

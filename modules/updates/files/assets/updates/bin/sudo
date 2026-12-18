@@ -1,0 +1,3 @@
+#!/bin/sh
+# Comes first in the PATH of the update commands, so the shell asks for the password instead of the hidden terminal.
+exec /usr/bin/sudo -A "$@"

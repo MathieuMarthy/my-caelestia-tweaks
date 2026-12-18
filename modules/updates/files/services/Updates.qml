@@ -10,7 +10,7 @@ import Caelestia.Config
 import Caelestia.I18n
 import qs.utils
 
-// Runs the check of each source of updates.json regularly, and their update commands in a terminal.
+// Runs the check of each source of updates.json regularly, and their update commands in a hidden terminal.
 Singleton {
     id: root
 
@@ -28,6 +28,7 @@ Singleton {
     // The command that updates everything can be another one, shared by several sources, such as caelestia update.
     readonly property list<string> allCommands: [...new Set(main.filter(s => s.updates.length).map(s => s.modelData.updateAll || s.modelData.update).filter(c => c))]
     readonly property bool hasUpdates: count > 0 || separate.length > 0
+    readonly property bool shown: hasUpdates || updating || failed
 
     readonly property bool checking: variants.instances.filter(s => s.running).length > 0
     property bool checkAgain
@@ -44,9 +45,27 @@ Singleton {
     }
     readonly property alias timer: timer
 
+    // What assets/updates/run.py says of the update in progress. It is read from a file, so it outlives the shell.
+    readonly property string runDir: `${Quickshell.env("XDG_RUNTIME_DIR")}/caelestia-updates`
+    property var run: ({})
+    property string runText
+    property int sameReads // since it last changed
+    readonly property bool updating: run.status === "running"
+    readonly property bool failed: run.status === "failed"
+    // Why the user should look at the terminal, if they should.
+    readonly property string attention: failed ? "failed" : updating && run.waiting ? "waiting" : ""
+    readonly property bool terminalShown: Hypr.focusedSpecialWorkspace?.name === "special:updates"
+    // The request for the password, until it is answered.
+    property string answered
+    readonly property string ask: updating && run.ask !== answered ? run.ask ?? "" : ""
+
     // Replaced by the tests.
     property list<string> terminal: GlobalConfig.general.apps.terminal
     property bool onBattery: UPower.onBattery
+    property bool hasPasswordWindow: true // it needs Wayland
+    property string notifier: "notify-send"
+    readonly property list<string> notifyCommand: [notifier, "-a", "caelestia-shell", "-i", "system-software-update"]
+    property var dispatch: request => Hypr.dispatch(request)
 
     function check(): void {
         // FileView doesn't see a file created after it looked for it.
@@ -60,7 +79,82 @@ Singleton {
     }
 
     function update(commands: list<string>): void {
-        Quickshell.execDetached([...terminal, "sh", `${Quickshell.shellDir}/assets/run_updates.sh`, Quickshell.processId, ...commands]);
+        if (updating)
+            return;
+        runFile.reload();
+        runText = runFile.text();
+        sameReads = 0;
+        run = {
+            status: "running"
+        };
+        const command = [...terminal, "python3", `${Quickshell.shellDir}/assets/updates/run.py`, runDir, ...commands];
+        const quoted = command.map(a => `'${a.replace(/'/g, "'\\''")}'`).join(" ");
+        dispatch(`hl.dsp.exec_cmd(${Hypr.luaString(quoted)}, { workspace = "special:updates silent" })`);
+    }
+
+    function toggleTerminal(): void {
+        dispatch('hl.dsp.workspace.toggle_special("updates")');
+    }
+
+    function readRun(): void {
+        runFile.reload();
+        const text = runFile.text();
+        if (text === runText) {
+            // It changes several times per second, unless the terminal was killed or didn't start.
+            if (updating && ++sameReads > (run.pid ? 20 : 100)) {
+                run = {};
+                Toaster.toast(Tr.tr("Update interrupted"), Tr.tr("Its terminal doesn't answer"), "error", Toast.Error);
+                check();
+            }
+            return;
+        }
+        const before = run;
+        runText = text;
+        sameReads = 0;
+        run = JSON.parse(text);
+        if (before.status !== "running" || updating)
+            return;
+        check();
+        if (run.status === "done")
+            Quickshell.execDetached([...notifyCommand, Tr.tr("Updates installed"), reviewText()]);
+    }
+
+    function reviewText(): string {
+        return run.review.length ? Tr.tr("Configuration files to review:\n%1").arg(run.review.join("\n")) : "";
+    }
+
+    // The terminal would cover what the user is doing, so a notification offers to show it.
+    function callUser(): void {
+        if (notice.running) {
+            notice.signal(2); // closes the notification, then this runs again
+            return;
+        }
+        if (attention && attention !== notice.about && !terminalShown) {
+            const text = failed ? [Tr.tr("Update failed"), [...run.failed, reviewText()].filter(t => t).join("\n")] : [Tr.tr("The update needs your answer"), run.label];
+            // Without -t, which would also end notify-send, and the button with it.
+            notice.command = [...notifyCommand, "-A", `show=${Tr.tr("Show terminal")}`, "--", ...text];
+            notice.running = true;
+        }
+        notice.about = attention;
+    }
+
+    // An update started before the shell was restarted, which may have ended in the meantime.
+    function resume(): void {
+        if (updating || !runFile.text())
+            return;
+        if (Date.now() / 1000 - JSON.parse(runFile.text()).time < 60)
+            run = {
+                status: "running"
+            };
+        readRun();
+    }
+
+    // An empty password cancels.
+    function answer(password: string): void {
+        answered = run.ask;
+        passwordWriter.password = password;
+        passwordWriter.stdinEnabled = true;
+        passwordWriter.running = true;
     }
 
     function canUpdate(source: var): bool {
@@ -118,6 +212,7 @@ Singleton {
         });
     }
 
+    onAttentionChanged: callUser()
     onCheckingChanged: {
         if (checking)
             return;
@@ -149,6 +244,55 @@ Singleton {
         interval: 30000
         running: true
         onTriggered: root.check()
+    }
+
+    Timer {
+        interval: 300
+        running: root.updating || root.failed
+        repeat: true
+        onTriggered: root.readRun()
+    }
+
+    // Neither Hyprland's data nor the notifications are ready at once.
+    Timer {
+        interval: 3000
+        running: true
+        onTriggered: root.resume()
+    }
+
+    LazyLoader {
+        active: root.hasPasswordWindow && root.ask !== ""
+        source: Qt.resolvedUrl("../modules/bar/popouts/UpdatesPasswordWindow.qml")
+    }
+
+    Process {
+        id: notice
+
+        property string about
+
+        onExited: {
+            if (clicked.text.trim() === "show" && root.attention && !root.terminalShown)
+                root.toggleTerminal();
+            root.callUser();
+        }
+
+        stdout: StdioCollector {
+            id: clicked
+        }
+    }
+
+    // Through a pipe, so the password is never in a file or in the list of processes.
+    Process {
+        id: passwordWriter
+
+        property string password
+
+        command: ["timeout", "5", "dd", `of=${root.runDir}/password`, "conv=nocreat", "status=none"]
+        onStarted: {
+            write(`${password}\n`);
+            password = "";
+            stdinEnabled = false;
+        }
     }
 
     Variants {
@@ -196,7 +340,7 @@ Singleton {
     FileView {
         id: defaultConfig
 
-        path: `${Quickshell.shellDir}/assets/updates.json`
+        path: `${Quickshell.shellDir}/assets/updates/sources.json`
         blockLoading: true
     }
 
@@ -205,6 +349,14 @@ Singleton {
 
         path: `${Paths.state}/updates.json`
         blockLoading: true
+        printErrors: false
+    }
+
+    FileView {
+        id: runFile
+
+        path: `${root.runDir}/state.json`
+        blockAllReads: true
         printErrors: false
     }
 
