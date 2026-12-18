@@ -66,12 +66,22 @@ ShellRoot {
             }
         }
 
+        // Its own window needs Wayland.
+        Loader {
+            id: password
+
+            anchors.centerIn: parent
+            active: Updates.ask !== ""
+            sourceComponent: UpdatesPassword {}
+        }
+
         TestCase {
             id: test
 
             readonly property Wrapper popouts: popoutsWrapper.content
             readonly property bool ready: bar.Window.window?.visible ?? false
             readonly property string dir: `${Paths.cache}/updates-test`
+            property int toggles // of the workspace of the terminal
 
             function find(item: Item, matches: var): Item {
                 if (matches(item))
@@ -179,6 +189,35 @@ ShellRoot {
                 wait(1500);
             }
 
+            // What Hyprland does with the requests, without showing the terminal. Its output is in a file.
+            function hyprland(request: string): void {
+                if (request === 'hl.dsp.workspace.toggle_special("updates")') {
+                    toggles++;
+                    return;
+                }
+                const command = request.match(/^hl\.dsp\.exec_cmd\("([^"]*)", \{ workspace = "special:updates silent" \}\)$/)[1];
+                Quickshell.execDetached(["sh", "-c", command.replace(/\\(\d{3})/g, (_, c) => String.fromCharCode(c))]);
+            }
+
+            // Types in the terminal.
+            function type(text: string): void {
+                exec("sh", "-c", `printf '%s' "$1" > '${dir}/keys'`, "sh", text);
+            }
+
+            function finish(): void {
+                if (Updates.failed)
+                    type("\n");
+                tryVerify(() => !Updates.updating && !Updates.failed);
+            }
+
+            function dialog(): Item {
+                return password.item as Item;
+            }
+
+            function dialogButton(text: string): ButtonBase {
+                return find(dialog(), i => i instanceof ButtonBase && i.text === text) as ButtonBase;
+            }
+
             function runs(name: string): int {
                 return read(`${name}.runs`).length / 2;
             }
@@ -190,6 +229,8 @@ ShellRoot {
 
             function init(): void {
                 popouts.close();
+                finish();
+                toggles = 0;
                 Updates.onBattery = false;
                 reply("Pacman", "gdb 18.1-2.1 -> 18.1-3\nffmpeg 2:9.1-3.1 -> 2:9.1-4.1\n");
                 reply("AUR", "", "", 1);
@@ -261,8 +302,13 @@ ShellRoot {
                         needsCharger: true,
                         note: "It may restart"
                     })]);
-                // Runs the command without a window, with Enter already pressed.
-                Updates.terminal = ["sh", "-c", `echo | "$@" > '${dir}/terminal' 2>&1`, "sh"];
+                exec("mkfifo", `${dir}/keys`);
+                Updates.terminal = ["sh", "-c", `exec "$@" <> '${dir}/keys' > '${dir}/terminal' 2>&1`, "sh"];
+                Updates.dispatch = hyprland;
+                Updates.hasPasswordWindow = false;
+                write("notify", `#!/bin/sh\necho "$@" > '${dir}/notified'\n`);
+                exec("chmod", "+x", `${dir}/notify`);
+                Updates.notifier = `${dir}/notify`;
                 for (const name in test)
                     if (name.startsWith("test_"))
                         attempt(name, () => {
@@ -277,7 +323,7 @@ ShellRoot {
                 check(Updates.checked, false);
                 Updates.timer.stop();
                 Updates.configText = "";
-                Updates.load(read(`${Quickshell.shellDir}/assets/updates.json`), false);
+                Updates.load(read(`${Quickshell.shellDir}/assets/updates/sources.json`), false);
                 tryVerify(() => Updates.checked);
             }
 
@@ -395,7 +441,7 @@ ShellRoot {
                 check(popouts.detachedMode, "");
             }
 
-            // Each command once, in the order of the sources, then a new check asked by the terminal.
+            // Each command once, in the order of the sources, then a new check.
             function test_update_all(): void {
                 newBios();
                 hover();
@@ -403,12 +449,112 @@ ShellRoot {
                 const before = runs("Pacman");
                 reply("Pacman", "");
                 mouseClick(button("Update all"));
-                check(popouts.hasCurrent, false);
+                check(shows("Updating..."), true);
+                check(button("Update all").disabled, true);
                 tryVerify(() => Updates.count === 3);
                 check(read("updated").trim(), "system\nflatpak");
                 check(runs("Pacman"), before + 1);
-                tryVerify(() => read("terminal").includes("Press Enter"));
-                check(read("terminal").includes("These commands failed"), true); // the one of Flatpak
+                // The one of Flatpak fails, so the terminal appears and stays.
+                check(shows("Update failed"), true);
+                check(shows(`echo flatpak >> '${dir}/updated'; false`), true);
+                check(toggles, 1);
+                check(read("terminal").includes("These commands failed"), true);
+                check(button("Update all").disabled, false);
+                mouseClick(button("Show terminal"));
+                check(toggles, 2);
+                type("\n");
+                tryVerify(() => !shows("Update failed"));
+            }
+
+            function test_progress(): void {
+                const before = runs("Pacman");
+                for (const name of ["Pacman", "Caelestia", "Flatpak"])
+                    reply(name, "");
+                refresh();
+                tryVerify(() => icon().height === 0);
+                Updates.update([`echo "it's \\\\ 100%"; sleep 2; printf '( 1/4) upgrading gdb  [####] 100%%\\n'; sleep 2; echo '/etc/a.conf installed as /etc/a.conf.pacnew'`]);
+                hover(); // the icon is there during an update
+                tryVerify(() => shows("it's \\ 100%"));
+                const bar = find(popouts, i => i instanceof StyledProgressBar) as StyledProgressBar;
+                check(bar.indeterminate, true);
+                tryVerify(() => shows("1/4 gdb"));
+                check(bar.indeterminate, false);
+                check(bar.value, 0.25);
+                tryVerify(() => !Updates.updating);
+                check(toggles, 0);
+                tryVerify(() => runs("Pacman") === before + 2);
+                tryVerify(() => read("notified") === "-a caelestia-shell -i system-software-update Updates installed Configuration files to review:\n/etc/a.conf.pacnew\n");
+                tryVerify(() => icon().height === 0);
+            }
+
+            function test_question(): void {
+                hover();
+                Updates.update(["printf 'Remove b? [y/N] '; read -r a; echo \"got=$a\"; sleep 1"]);
+                tryVerify(() => shows("Waiting for your answer"));
+                check(toggles, 1);
+                wait(1000);
+                check(toggles, 1);
+                openDetails();
+                check(shows("Waiting for your answer"), true);
+                check(button("Update Pacman").disabled, true);
+                check(button("Update all").disabled, true);
+                type("y\n");
+                tryVerify(() => shows("Updating..."));
+                tryVerify(() => !Updates.updating);
+                check(read("terminal").includes("got=y"), true);
+                check(Updates.failed, false);
+            }
+
+            function test_password(): void {
+                openDetails();
+                // As sudo does when the first one is wrong.
+                Updates.update([`"$SUDO_ASKPASS" > '${dir}/first'; "$SUDO_ASKPASS" > '${dir}/second'; true`]);
+                tryVerify(() => !!dialog());
+                check(popouts.detachedMode, ""); // it would keep the keyboard
+                const field = () => dialog() && find(dialog(), i => i instanceof StyledTextField) as StyledTextField;
+                check(field().echoMode, TextInput.Password);
+                check(field().isError, false);
+                check(dialogButton("Continue").disabled, true);
+                field().text = "wrong";
+                mouseClick(dialogButton("Continue"));
+                tryVerify(() => field()?.isError ?? false);
+                check(read("first"), "wrong\n");
+                field().text = "it's $right\\";
+                field().accepted(); // Enter
+                check(dialog(), null);
+                tryVerify(() => !Updates.updating);
+                check(read("second"), "it's $right\\\n");
+                check(toggles, 0);
+                check(read("terminal").includes("right"), false);
+            }
+
+            function test_password_cancelled(): void {
+                Updates.update([`"$SUDO_ASKPASS"`]);
+                tryVerify(() => !!dialog());
+                mouseClick(dialogButton("Cancel"));
+                tryVerify(() => Updates.failed);
+                check(dialog(), null);
+            }
+
+            // The shell can restart during an update, for example when caelestia itself is updated.
+            function test_restart(): void {
+                Updates.update(["sleep 2"]);
+                tryVerify(() => !!Updates.run.pid);
+                Updates.run = {};
+                Updates.runText = "";
+                wait(500);
+                check(Updates.updating, false);
+                Updates.readRun();
+                check(Updates.updating, true);
+                tryVerify(() => Updates.run.status === "done");
+            }
+
+            function test_killed_terminal(): void {
+                Updates.update(["sleep 30"]);
+                tryVerify(() => !!Updates.run.pid);
+                exec("kill", "-9", `${Updates.run.pid}`);
+                tryVerify(() => !Updates.updating, 10000);
+                check(Toaster.toasts.some(t => t.title === "Update interrupted"), true);
             }
 
             function test_update_one_source(): void {
@@ -429,7 +575,6 @@ ShellRoot {
                 mouseClick(button("Update Pacman"));
                 check(popouts.detachedMode, "");
                 tryVerify(() => read("updated").trim() === "pacman");
-                tryVerify(() => read("terminal").includes("Update finished"));
             }
 
             // The update of a source with nothing to update isn't run.
@@ -442,15 +587,6 @@ ShellRoot {
                 mouseClick(button("Update all"));
                 check(popouts.detachedMode, "");
                 tryVerify(() => read("updated").trim() === "system");
-            }
-
-            // After Ctrl-C, the next commands aren't run, but the shell still checks again.
-            function test_cancel(): void {
-                const before = runs("Pacman");
-                exec("sh", "-c", `echo | sh "$@" > '${dir}/terminal'`, "sh", `${Quickshell.shellDir}/assets/run_updates.sh`, `${Quickshell.processId}`, "kill -INT $PPID; false", "echo next");
-                check(read("terminal").includes("These commands failed"), true);
-                check(read("terminal").includes("next"), false);
-                tryVerify(() => runs("Pacman") === before + 1);
             }
 
             function test_error(): void {
@@ -575,7 +711,8 @@ ShellRoot {
             function test_y_saved_error(): void {
                 reply("AUR", "", "error: offline\n", 1);
                 configure([source("Pacman", {}), source("AUR", {})]);
-                const defaults = read(`${Quickshell.shellDir}/assets/updates.json`);
+                refresh(); // saves both
+                const defaults = read(`${Quickshell.shellDir}/assets/updates/sources.json`);
                 Updates.load(defaults, false);
                 check(Updates.sources.map(s => s.modelData.name).join(), "Pacman,AUR");
                 check(Updates.sources[1].error, "error: offline");

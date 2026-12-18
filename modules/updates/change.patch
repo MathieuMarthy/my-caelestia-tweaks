@@ -20,7 +20,7 @@ index 90ad09b..bb2ca6f 100644
          if (entry.id === "lockStatus")
              return !Hypr.capsLock && !Hypr.numLock;
 +        if (entry.id === "updates")
-+            return !Updates.hasUpdates;
++            return !Updates.shown;
          return false;
      }
  

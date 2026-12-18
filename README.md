@@ -94,13 +94,15 @@ The tab saves within a second of each change, unencrypted, in `~/.local/share/ca
 
 ### updates
 
-Adds an icon to the status icons of the bar when there are updates: packages, AUR, caelestia dots, Flatpak and firmware. Hover it for the number of updates of each source and a button that installs them all in a terminal. The details list each update, with a button that installs only those of the selected source. Firmware, such as the BIOS, has its own button there, and a dot on the icon.
+Adds an icon to the status icons of the bar when there are updates: packages, AUR, caelestia dots, Flatpak and firmware. Hover it for the number of updates of each source and a button that installs them all. The details list each update, with a button that installs only those of the selected source. Firmware, such as the BIOS, has its own button there, and a dot on the icon.
+
+The commands run in a terminal hidden in the `updates` special workspace of Hyprland, with the progress in the panel. The shell asks for the password of `sudo` in a window. The terminal appears when a command asks a question, such as whether to review an AUR package, or when one fails. The panel can also show it at any time. Only the confirmation to install, which you gave by clicking, is answered for you. At the end, a notification lists the configuration files to review (`.pacnew`). A terminal that opens all its windows in one process, such as `kitty --single-instance`, may not stay hidden.
 
 It checks half a minute after the shell starts, then every two hours, and after each update started from the panel. Until the first check, it shows the result of the last one, kept in `~/.local/state/caelestia/updates.json`. `caelestia shell updates check` does it too. When a check fails, for example offline, the last known updates stay and the panel says so. The icon stays hidden if there were none.
 
 By default, it uses `checkupdates` (from `pacman-contrib`), `paru`, `git`, `flatpak` and `fwupdmgr`, and leaves out the sources whose tool is not installed. To find new firmware, fwupd also needs its list to be refreshed: `sudo systemctl enable --now fwupd-refresh.timer`.
 
-To change the sources, copy `modules/updates/files/assets/updates.json` to `~/.config/caelestia/updates.json` and edit it. The next check reads it. Remove the sources you don't use: in your own file, a missing tool is an error. `caelestia update`, which "Update all" uses, only works if you installed the dots with `caelestia install`: otherwise, set `updateAll` to `paru -Syu` for Pacman and AUR. It can't update the dots alone: it always updates Pacman and AUR first.
+To change the sources, copy `modules/updates/files/assets/updates/sources.json` to `~/.config/caelestia/updates.json` and edit it. The next check reads it. Remove the sources you don't use: in your own file, a missing tool is an error. `caelestia update`, which "Update all" uses, only works if you installed the dots with `caelestia install`: otherwise, set `updateAll` to `paru -Syu` for Pacman and AUR. It can't update the dots alone: it always updates Pacman and AUR first.
 
 | Key | Effect |
 |---|---|

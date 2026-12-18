@@ -38,6 +38,10 @@ ColumnLayout {
         }
     }
 
+    UpdatesProgress {
+        Layout.fillWidth: true
+    }
+
     StyledRect {
         Layout.fillWidth: true
         implicitHeight: list.implicitHeight + Tokens.padding.medium * 2
@@ -147,9 +151,7 @@ ColumnLayout {
         visible: Updates.allCommands.length > 0
         icon: "download"
         text: Tr.tr("Update all")
-        onClicked: {
-            Updates.update(Updates.allCommands);
-            root.popouts.hasCurrent = false;
-        }
+        disabled: Updates.updating
+        onClicked: Updates.update(Updates.allCommands)
     }
 }

@@ -8,10 +8,28 @@ Item {
     id: root
 
     required property color colour
-    property real shown: Updates.hasUpdates ? 1 : 0
+    property real shown: Updates.shown ? 1 : 0
 
     implicitWidth: icon.implicitWidth
     implicitHeight: Math.round(icon.implicitHeight * shown)
+
+    // Pulses during an update.
+    SequentialAnimation on opacity {
+        running: Updates.updating
+        loops: Animation.Infinite
+        onStopped: root.opacity = 1
+
+        Anim {
+            type: Anim.SlowEffects
+            duration: 800
+            to: 0.4
+        }
+        Anim {
+            type: Anim.SlowEffects
+            duration: 800
+            to: 1
+        }
+    }
 
     Behavior on shown {
         Anim {
