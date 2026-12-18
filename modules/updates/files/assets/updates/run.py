@@ -4,7 +4,7 @@
 Usage: run.py folder command...
 
 It sits between the terminal and the commands, and writes folder/state.json several times per second:
-what is running, how far it is, and whether a command waits for an answer, so the shell can show the terminal.
+what is running, how far it is, and whether a command waits for an answer, so the shell can tell the user.
 """
 
 import fcntl
@@ -23,8 +23,8 @@ import tty
 ASSETS = os.path.dirname(os.path.abspath(__file__))
 TICK = 0.2  # seconds
 
-# The user already said yes to these by clicking "Update". Any other question is shown, and so are the new permissions
-# of a Flatpak application.
+# The user already said yes to these by clicking "Update". Any other question is left to them, and so are the new
+# permissions of a Flatpak application.
 EXPECTED = re.compile(r"Proceed with (the )?(installation|these changes to the \w+ installation)\? \[Y/n\]:? *$")
 PERMISSIONS = re.compile(r"permissions:")
 # The end of a line that waits for an answer, such as "[Y/n]", "(y/N)", "password for me:", "==>" or "Press Enter".
@@ -45,11 +45,11 @@ def run_all(commands, results):
     signal.signal(signal.SIGINT, lambda *_: stopped.append(True))
     for command in commands:
         if stopped:  # Ctrl-C cancels the next commands too
-            os.write(results, json.dumps(["failed", command]).encode() + b"\n")
             break
         os.write(results, json.dumps(["run", command]).encode() + b"\n")
         print(f"{HEADER}{command}\x1b[0m", flush=True)
-        if subprocess.run(["sh", "-c", command], check=False, close_fds=True).returncode:
+        # A cancelled command can still say that it succeeded, as caelestia update does.
+        if subprocess.run(["sh", "-c", command], check=False, close_fds=True).returncode or stopped:
             os.write(results, json.dumps(["failed", command]).encode() + b"\n")
         print(flush=True)
 
@@ -175,6 +175,7 @@ class Runner:
     def run(self):
         signal.signal(signal.SIGHUP, self.closed)
         signal.signal(signal.SIGTERM, self.closed)
+        signal.signal(signal.SIGINT, self.closed)  # at the end: during the commands, Ctrl-C goes to them
         signal.signal(signal.SIGWINCH, self.resize)
         self.resize()
         settings = termios.tcgetattr(0) if sys.stdin.isatty() else None

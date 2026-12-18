@@ -1,7 +1,7 @@
 #!/bin/sh
 # An update can restart the shell, which must not keep the environment of the update: neither the sudo of this folder
 # nor the language.
-PATH=${PATH#"${0%/*}:"}
+PATH=$(printf %s "$PATH" | tr : '\n' | grep -vxF "${0%/*}" | paste -sd :)
 LC_ALL=$UPDATES_LC_ALL
 [ -n "$LC_ALL" ] || unset LC_ALL
 unset SUDO_ASKPASS UPDATES_DIR UPDATES_LC_ALL

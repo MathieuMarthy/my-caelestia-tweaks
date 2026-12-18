@@ -131,7 +131,8 @@ Singleton {
         }
         if (attention && attention !== notice.about && !terminalShown) {
             const text = failed ? [Tr.tr("Update failed"), [...run.failed, reviewText()].filter(t => t).join("\n")] : [Tr.tr("The update needs your answer"), run.label];
-            notice.command = [...notifyCommand, "-t", "30000", "-A", `show=${Tr.tr("Show terminal")}`, "--", ...text];
+            // Without -t, which would also end notify-send, and the button with it.
+            notice.command = [...notifyCommand, "-A", `show=${Tr.tr("Show terminal")}`, "--", ...text];
             notice.running = true;
         }
         notice.about = attention;

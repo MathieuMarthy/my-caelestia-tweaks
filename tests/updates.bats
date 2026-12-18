@@ -169,16 +169,17 @@ wait_for() { # expression
 }
 
 @test "a command that hides Ctrl-C doesn't make the update a success" {
-    start "trap 'exit 0' INT; echo ready; sleep 30 & wait" "echo next"
+    start "trap 'exit 0' INT; echo ready; sleep 30 & wait"
     wait_for '"ready" in s.get("label", "")'
     printf '\003' > "$DIR.keys"
-    wait_for 's["status"] == "failed" and s["failed"] == ["echo next"]'
+    wait_for 's["status"] == "failed" and len(s["failed"]) == 1'
 }
 
 @test "asks for one password at a time" {
     start "\$SUDO_ASKPASS > '$DIR.1' & \$SUDO_ASKPASS > '$DIR.2'; wait"
     for password in one two; do
         wait_for 's.get("ask", "") != ""'
+        until [[ -p $DIR/password ]]; do sleep 0.1; done
         echo $password > "$DIR/password"
         wait_for "'$password' in open('$DIR.1').read() + open('$DIR.2').read()"
     done
@@ -189,9 +190,17 @@ wait_for() { # expression
     mkdir "$DIR.bin"
     printf '#!/bin/sh\necho "$@" > "%s"\nenv >> "%s"\n' "$DIR.env" "$DIR.env" > "$DIR.bin/qs"
     chmod +x "$DIR.bin/qs"
-    LC_ALL='' PATH=$DIR.bin:$PATH start "qs -c caelestia"
+    LC_ALL='' PATH=$DIR.bin:$PATH start "PATH=/opt/x:\$PATH qs -c caelestia"
     wait_for 's["status"] == "done"'
     [[ $(head -1 "$DIR.env") == "-c caelestia" ]]
-    grep -q "^PATH=$DIR.bin:" "$DIR.env"
+    grep -q "^PATH=/opt/x:$DIR.bin:" "$DIR.env"
     run ! grep -E 'ASKPASS|^UPDATES|^LC_ALL' "$DIR.env"
+}
+
+@test "Ctrl-C also closes a failed run" {
+    start "false"
+    wait_for 's["status"] == "failed"'
+    sleep 0.3
+    printf '\003' > "$DIR.keys"
+    wait_for 's["status"] == "closed"'
 }

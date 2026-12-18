@@ -311,7 +311,7 @@ ShellRoot {
                 Updates.dispatch = hyprland;
                 Updates.hasPasswordWindow = false;
                 write("notify", `#!/bin/sh\necho "$@" > '${dir}/notified'
-                    case "$*" in *show=*) ;; *) exit ;; esac
+                    case "$*" in *" -t "*) exit ;; *show=*) ;; *) exit ;; esac
                     trap "echo closed > '${dir}/closed'; exit" INT
                     while sleep 0.1; do mv '${dir}/click' '${dir}/clicked' 2> /dev/null && echo show && exit; done\n`);
                 exec("chmod", "+x", `${dir}/notify`);
