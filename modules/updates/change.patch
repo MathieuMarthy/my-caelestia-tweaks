@@ -1,0 +1,95 @@
+diff --git a/modules/bar/components/StatusIcons.qml b/modules/bar/components/StatusIcons.qml
+index 90ad09b..bb2ca6f 100644
+--- a/modules/bar/components/StatusIcons.qml
++++ b/modules/bar/components/StatusIcons.qml
+@@ -17,6 +17,12 @@ StyledRect {
+ 
+     readonly property int spacing: Tokens.spacing.medium / 2
+ 
++    // Not in the config, which would keep it after the module is removed
++    readonly property var updatesEntry: ({
++            id: "updates",
++            enabled: true
++        })
++
+     // Index of the first/last entry that isn't collapsed, for edge margin gating
+     readonly property int firstPresent: {
+         const values = model.values;
+@@ -37,6 +43,8 @@ StyledRect {
+     function collapsed(entry: var): bool {
+         if (entry.id === "lockStatus")
+             return !Hypr.capsLock && !Hypr.numLock;
++        if (entry.id === "updates")
++            return !Updates.hasUpdates;
+         return false;
+     }
+ 
+@@ -61,12 +69,20 @@ StyledRect {
+             model: ScriptModel {
+                 id: model
+ 
+-                values: root.Config.bar.statusIcons.values.filter(e => e.enabled)
++                values: [root.updatesEntry, ...root.Config.bar.statusIcons.values.filter(e => e.enabled)]
+             }
+ 
+             DelegateChooser {
+                 role: "id"
+ 
++                DelegateChoice {
++                    roleValue: "updates"
++                    delegate: EntryWrapper {
++                        UpdatesStatus {
++                            colour: root.colour
++                        }
++                    }
++                }
+                 DelegateChoice {
+                     roleValue: "lockStatus"
+                     delegate: EntryWrapper {
+diff --git a/modules/bar/popouts/Content.qml b/modules/bar/popouts/Content.qml
+index 86ec53f..628de50 100644
+--- a/modules/bar/popouts/Content.qml
++++ b/modules/bar/popouts/Content.qml
+@@ -107,6 +107,13 @@ Item {
+             sourceComponent: Battery {}
+         }
+ 
++        Popout {
++            name: "updates"
++            sourceComponent: UpdatesPopout {
++                popouts: root.popouts
++            }
++        }
++
+         Popout {
+             name: "audio"
+             sourceComponent: AudioPopout {
+diff --git a/modules/bar/popouts/Wrapper.qml b/modules/bar/popouts/Wrapper.qml
+index 68f85a1..069414b 100644
+--- a/modules/bar/popouts/Wrapper.qml
++++ b/modules/bar/popouts/Wrapper.qml
+@@ -46,7 +46,7 @@ Item {
+ 
+     function detach(mode: string): void {
+         setAnims(true);
+-        if (mode === "winfo") {
++        if (mode === "winfo" || mode === "updates") {
+             detachedMode = mode;
+         } else {
+             queuedMode = mode;
+@@ -127,6 +127,15 @@ Item {
+         }
+     }
+ 
++    Comp {
++        shouldBeActive: root.detachedMode === "updates"
++        anchors.centerIn: parent
++
++        sourceComponent: UpdatesDetails {
++            onClosed: root.close()
++        }
++    }
++
+     Comp {
+         id: nexus
+ 

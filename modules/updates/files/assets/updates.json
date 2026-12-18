@@ -1,0 +1,41 @@
+{
+    "interval": 120,
+    "sources": [
+        {
+            "name": "Pacman",
+            "icon": "deployed_code",
+            "check": "checkupdates",
+            "update": "sudo pacman -Syu",
+            "updateAll": "caelestia update"
+        },
+        {
+            "name": "AUR",
+            "icon": "inventory_2",
+            "check": "paru -Qua 2> /dev/null || paru -Qua --nodevel",
+            "update": "paru -Sua",
+            "updateAll": "caelestia update"
+        },
+        {
+            "name": "Caelestia",
+            "icon": "palette",
+            "check": "cd \"${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/dots\" 2> /dev/null || exit 127; git fetch -q && git log --format=%s \"$(grep -oP '\"applied_rev\": *\"\\K\\w+' ../dots-state.json)..@{u}\"",
+            "update": "caelestia update",
+            "note": "Updates Pacman and AUR first"
+        },
+        {
+            "name": "Flatpak",
+            "icon": "apps",
+            "check": "flatpak remote-ls --updates --columns=name,version",
+            "update": "flatpak update"
+        },
+        {
+            "name": "Firmware",
+            "icon": "memory",
+            "check": "fwupdmgr get-updates --json --no-metadata-check",
+            "update": "fwupdmgr update",
+            "separate": true,
+            "needsCharger": true,
+            "note": "The computer may restart to install it"
+        }
+    ]
+}

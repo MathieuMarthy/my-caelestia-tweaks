@@ -65,7 +65,7 @@ check_modules() (
     return "$code"
 )
 
-scripts=(tweaks dev check.sh)
+scripts=(tweaks dev check.sh modules/**/*.sh)
 check shellcheck shellcheck "${scripts[@]}" tests/*.bats
 check shfmt shfmt -i 4 -ci -sr -d "${scripts[@]}" tests/*.bats
 check tests bats tests
