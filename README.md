@@ -96,11 +96,11 @@ The tab saves within a second of each change, unencrypted, in `~/.local/share/ca
 
 Adds an icon to the status icons of the bar when there are updates: packages, AUR, caelestia dots, Flatpak and firmware. Hover it for the number of updates of each source and a button that installs them all in a terminal. The details list each update. Firmware, such as the BIOS, has its own button there, and a dot on the icon.
 
-It checks every two hours, and after each update started from the panel. `caelestia shell updates check` does it too. When a check fails, for example offline, the last known updates stay and the panel says so.
+It checks every two hours, and after each update started from the panel. `caelestia shell updates check` does it too. When a check fails, for example offline, the last known updates stay and the panel says so. The icon stays hidden if there were none.
 
 By default, it uses `checkupdates` (from `pacman-contrib`), `paru`, `git`, `flatpak` and `fwupdmgr`, and leaves out the sources whose tool is not installed. To find new firmware, fwupd also needs its list to be refreshed: `sudo systemctl enable --now fwupd-refresh.timer`.
 
-To change the sources, copy `modules/updates/files/assets/updates.json` to `~/.config/caelestia/updates.json` and edit it. The next check reads it. `caelestia update` only works if you installed the dots with `caelestia install`: otherwise, use `paru -Syu` for Pacman and AUR.
+To change the sources, copy `modules/updates/files/assets/updates.json` to `~/.config/caelestia/updates.json` and edit it. The next check reads it. Remove the sources you don't use: in your own file, a missing tool is an error. `caelestia update` only works if you installed the dots with `caelestia install`: otherwise, use `paru -Syu` for Pacman and AUR.
 
 | Key | Effect |
 |---|---|

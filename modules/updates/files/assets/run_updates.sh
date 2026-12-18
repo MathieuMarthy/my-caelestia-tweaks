@@ -5,8 +5,11 @@
 pid=$1
 shift
 failed=
+stopped=
+trap 'stopped=1' INT # Ctrl-C cancels the next commands too, but not the check
 
 for command; do
+    [ -z "$stopped" ] || break
     printf '\033[1m==> %s\033[0m\n' "$command"
     sh -c "$command" || failed="$failed
   $command"

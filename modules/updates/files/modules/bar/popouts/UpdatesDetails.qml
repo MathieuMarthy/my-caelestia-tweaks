@@ -222,7 +222,7 @@ Item {
         }
 
         RowLayout {
-            visible: Updates.count > 0
+            visible: Updates.canUpdateAll
 
             StyledText {
                 Layout.fillWidth: true

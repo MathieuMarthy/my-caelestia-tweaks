@@ -25,12 +25,14 @@ Singleton {
     readonly property list<var> separate: sources.filter(s => s.modelData.separate && s.updates.length)
     readonly property list<var> listed: sources.filter(s => !s.modelData.separate || s.error)
     readonly property int count: main.reduce((sum, s) => sum + s.updates.length, 0)
+    readonly property bool canUpdateAll: main.some(s => s.updates.length && s.modelData.update)
     readonly property bool hasUpdates: count > 0 || separate.length > 0
 
     readonly property bool checking: variants.instances.some(s => s.running)
     property bool checkAgain
     property bool retried
     property date lastCheck
+    readonly property alias timer: timer
 
     // Replaced by the tests.
     property list<string> terminal: GlobalConfig.general.apps.terminal
@@ -81,19 +83,23 @@ Singleton {
             Toaster.toast(Tr.tr("Unable to read updates.json"), e.message, "error", Toast.Error);
             return;
         }
-        // Before the first check, the timer does it.
-        if (!isNaN(lastCheck.getTime()) || checking)
+        // The timer makes the first check, unless there was no readable config by then.
+        if (!timer.running || checking || !isNaN(lastCheck.getTime()))
             Qt.callLater(check);
     }
 
     // One update per line: "name old -> new", "name<tab>version" or any text. Or the JSON of fwupdmgr.
     function parse(text: string): var {
-        if (text.startsWith("{"))
-            return JSON.parse(text).Devices.map(d => ({
+        if (text.startsWith("{")) {
+            const reply = JSON.parse(text);
+            if (reply.Error)
+                throw new Error(reply.Error.Message);
+            return reply.Devices.map(d => ({
                         name: d.Name === "System Firmware" ? "BIOS" : d.Name,
                         from: d.Version,
                         to: d.Releases[0].Version
                     }));
+        }
         return text.split("\n").filter(l => l.trim() && !l.endsWith("[ignored]")).map(line => {
             const [name, version] = line.split("\t");
             const versions = line.match(/^(.+?)\s+(\S+) -> (\S+)$/);
@@ -111,7 +117,7 @@ Singleton {
         lastCheck = new Date();
         // Tries again soon, but only once, for a check made before the network is up.
         const failed = sources.some(s => s.error);
-        timer.interval = (failed && !retried ? 5 : Math.max(5, config.interval || 120)) * 60000;
+        timer.interval = (failed && !retried ? 5 : Math.max(5, Number(config.interval) || 120)) * 60000;
         retried = failed;
         timer.restart();
         if (checkAgain) {
@@ -153,7 +159,7 @@ Singleton {
                 try {
                     found = root.parse(output.text);
                 } catch (e) {
-                    error = Tr.tr("Unreadable reply: %1").arg(e.message);
+                    error = e.message;
                 }
                 // Keeps the last known updates when the check fails, for example offline.
                 if (!error || found.length || !available)

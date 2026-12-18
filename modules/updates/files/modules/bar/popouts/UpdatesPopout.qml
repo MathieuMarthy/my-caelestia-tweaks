@@ -144,7 +144,7 @@ ColumnLayout {
 
     IconTextButton {
         Layout.fillWidth: true
-        visible: Updates.count > 0
+        visible: Updates.canUpdateAll
         icon: "download"
         text: Tr.tr("Update all")
         onClicked: {

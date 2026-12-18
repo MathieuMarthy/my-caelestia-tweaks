@@ -110,7 +110,7 @@ ShellRoot {
 
             function read(name: string): string {
                 const file = fileComponent.createObject(test, {
-                    path: `${dir}/${name}`
+                    path: name.startsWith("/") ? name : `${dir}/${name}`
                 }) as FileView;
                 const text = file.text();
                 file.destroy();
@@ -241,6 +241,7 @@ ShellRoot {
                     entry.enabled = false;
                 for (const entry of GlobalConfig.bar.entries.values)
                     entry.enabled = entry.id === "statusIcons";
+                attempt("config_fixed_after_the_first_check", configFixedLate);
                 attempt("defaults_without_the_tools", defaultsWithoutTheTools);
                 attempt("default_commands", defaultCommands);
                 configure([source("Pacman", {
@@ -266,6 +267,14 @@ ShellRoot {
                             test[name]();
                         });
                 Qt.exit(failed ? 1 : 0);
+            }
+
+            // A broken file when the shell starts, so the timer ends without a check.
+            function configFixedLate(): void {
+                Updates.timer.stop();
+                Updates.configText = "";
+                Updates.load(read(`${Quickshell.shellDir}/assets/updates.json`), false);
+                tryVerify(() => !isNaN(Updates.lastCheck.getTime()));
             }
 
             // The container has none of them, and no home folder.
@@ -421,6 +430,15 @@ END
                 tryVerify(() => read("updated").trim() === "flatpak");
             }
 
+            // After Ctrl-C, the next commands aren't run, but the shell still checks again.
+            function test_cancel(): void {
+                const before = runs("Pacman");
+                exec("sh", "-c", `echo | sh "$@" > '${dir}/terminal'`, "sh", `${Quickshell.shellDir}/assets/run_updates.sh`, `${Quickshell.processId}`, "kill -INT $PPID; false", "echo next");
+                check(read("terminal").includes("These commands failed"), true);
+                check(read("terminal").includes("next"), false);
+                tryVerify(() => runs("Pacman") === before + 1);
+            }
+
             function test_error(): void {
                 reply("Pacman", "", "==> ERROR: Cannot fetch updates\n", 1);
                 reply("AUR", "", "error: offline\n", 1);
@@ -442,9 +460,19 @@ END
                 hover();
                 check(shows("Firmware"), true);
                 check(shows("Check failed"), true);
+                // What fwupdmgr prints with --json when its daemon doesn't answer.
+                reply("Firmware", JSON.stringify({
+                    Error: {
+                        Domain: "FwupdError",
+                        Code: 8,
+                        Message: "Failed to connect to daemon"
+                    }
+                }, null, 2), "", 1);
+                refresh();
+                check(Updates.sources[4].error, "Failed to connect to daemon");
                 reply("Firmware", "{ broken");
                 refresh();
-                check(Updates.sources[4].error.startsWith("Unreadable reply"), true);
+                check(Updates.sources[4].error !== "", true);
             }
 
             // Not a missing optional tool, but a mistake in the user's file.
@@ -497,13 +525,37 @@ END
                 check([0, 1, 59, 60, 150].map(at).join(), "Just now,1 min ago,59 min ago,1 h ago,2 h ago");
             }
 
-            // Runs last: the previous sources stay, with a message.
+            // These two run last, because they change the sources.
+            function test_y_source_without_update(): void {
+                configure([source("Pacman", {})]);
+                check(Updates.count, 2);
+                hover();
+                check(button("Update all"), null);
+                openDetails();
+                check(button("Update all"), null);
+            }
+
+            // A wrong interval must not make the checks follow each other without a pause.
+            function test_y_wrong_interval(): void {
+                write(`${Paths.config}/updates.json`, JSON.stringify({
+                    interval: "2h",
+                    sources: [source("Pacman", {})]
+                }));
+                refresh();
+                tryVerify(() => Updates.config.interval === "2h");
+                wait(500);
+                const before = runs("Pacman");
+                wait(1500);
+                check(runs("Pacman"), before);
+            }
+
+            // The previous sources stay, with a message.
             function test_z_broken_config(): void {
                 const toasts = Toaster.toasts.length;
                 write(`${Paths.config}/updates.json`, "{");
                 refresh();
                 tryVerify(() => Toaster.toasts.length > toasts);
-                check(Updates.sources.length, 5);
+                check(Updates.sources.length, 1);
             }
 
             when: false
