@@ -29,7 +29,7 @@ Singleton {
     readonly property list<string> allCommands: [...new Set(main.filter(s => s.updates.length).map(s => s.modelData.updateAll || s.modelData.update).filter(c => c))]
     readonly property bool hasUpdates: count > 0 || separate.length > 0
 
-    readonly property bool checking: variants.instances.some(s => s.running)
+    readonly property bool checking: variants.instances.filter(s => s.running).length > 0
     property bool checkAgain
     property bool retried
     property bool checked // since the shell started
