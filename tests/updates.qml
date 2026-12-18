@@ -1,0 +1,513 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtTest
+import Quickshell
+import Quickshell.Io
+import Caelestia
+import Caelestia.Config
+import qs.components
+import qs.components.controls
+import qs.modules.bar
+import qs.modules.bar.popouts
+import qs.services
+import qs.utils
+
+// Runs in the real bar and popouts, with fake commands. Each source prints a file that the tests write.
+// check.sh gives it an empty home folder, so the default sources are used at first.
+ShellRoot {
+    ScreenState {
+        id: barState
+
+        modelData: Quickshell.screens[0]
+    }
+
+    Component {
+        id: fileComponent
+
+        FileView {
+            blockLoading: true
+            blockWrites: true
+            printErrors: false
+        }
+    }
+
+    Component {
+        id: processComponent
+
+        Process {}
+    }
+
+    FloatingWindow {
+        id: window
+
+        implicitWidth: 1200
+        implicitHeight: 900
+
+        BarWrapper {
+            id: bar
+
+            height: parent.height
+            screen: Quickshell.screens[0]
+            screenState: barState
+            popouts: popoutsWrapper.content
+            fullscreen: false
+        }
+
+        Item {
+            anchors.fill: parent
+            anchors.leftMargin: bar.implicitWidth
+
+            ClipWrapper {
+                id: popoutsWrapper
+
+                screen: Quickshell.screens[0]
+                borderThickness: 0
+            }
+        }
+
+        TestCase {
+            id: test
+
+            readonly property Wrapper popouts: popoutsWrapper.content
+            readonly property bool ready: bar.Window.window?.visible ?? false
+            readonly property string dir: `${Paths.cache}/updates-test`
+
+            function find(item: Item, matches: var): Item {
+                if (matches(item))
+                    return item;
+                for (const child of item.children) {
+                    const found = find(child, matches);
+                    if (found)
+                        return found;
+                }
+                return null;
+            }
+
+            function findText(item: Item, text: string): Item {
+                return find(item, i => i.visible && i instanceof StyledText && i.text === text);
+            }
+
+            function shows(text: string): bool {
+                return !!findText(popouts, text);
+            }
+
+            function button(text: string): ButtonBase {
+                return find(popouts, i => i.visible && i instanceof ButtonBase && (i.text === text || i.icon === text)) as ButtonBase;
+            }
+
+            function icon(): Item {
+                return find(bar, i => i.text === "deployed_code_update").parent;
+            }
+
+            function write(name: string, text: string): void {
+                const file = fileComponent.createObject(test, {
+                    path: name.startsWith("/") ? name : `${dir}/${name}`
+                }) as FileView;
+                file.setText(text);
+                file.destroy();
+            }
+
+            function read(name: string): string {
+                const file = fileComponent.createObject(test, {
+                    path: `${dir}/${name}`
+                }) as FileView;
+                const text = file.text();
+                file.destroy();
+                return text;
+            }
+
+            function exec(...command): void {
+                const process = processComponent.createObject(test, {
+                    command
+                }) as Process;
+                let code = -1;
+                process.exited.connect(c => code = c);
+                process.running = true;
+                tryVerify(() => code !== -1, 20000);
+                process.destroy();
+                check(code, 0);
+            }
+
+            // What the check of a source prints on each output, and its exit code.
+            function reply(source: string, output: string, error = "", code = 0): void {
+                write(source, `${output}\n`); // FileView doesn't create an empty file
+                write(`${source}.err`, `${error}\n`);
+                write(`${source}.code`, `${code}`);
+            }
+
+            function source(name: string, options: var): var {
+                return Object.assign({
+                    name,
+                    check: `echo x >> '${dir}/${name}.runs'; cat '${dir}/${name}'; cat '${dir}/${name}.err' >&2; exit $(cat '${dir}/${name}.code')`
+                }, options);
+            }
+
+            function configure(sources: var): void {
+                write(`${Paths.config}/updates.json`, JSON.stringify({
+                    sources
+                }));
+                Updates.check(); // also reads the file again
+                tryVerify(() => Updates.sources.map(s => s.modelData.name).join() === sources.map(s => s.name).join());
+                tryVerify(() => Updates.configText === JSON.stringify({
+                        sources
+                    }));
+                wait(50);
+                tryVerify(() => !Updates.checking && !Updates.checkAgain);
+            }
+
+            // Processes don't start at once, so Updates.checking isn't enough.
+            function refresh(): void {
+                const last = Updates.lastCheck.getTime() || 0;
+                Updates.check();
+                tryVerify(() => Updates.lastCheck.getTime() > last && !Updates.checking);
+            }
+
+            // Moves the mouse over the icon, as Interactions does.
+            function hover(): void {
+                tryVerify(() => icon().height > 10);
+                wait(500); // it grows to its full size
+                bar.checkPopout(icon().mapToItem(bar, 0, icon().height / 2).y);
+                tryVerify(() => shows("View details"));
+                wait(800);
+            }
+
+            function openDetails(): void {
+                hover();
+                mouseClick(button("View details"));
+                tryVerify(() => popouts.detachedMode === "updates" && !!button("close"));
+                wait(1500);
+            }
+
+            function runs(name: string): int {
+                return read(`${name}.runs`).length / 2;
+            }
+
+            function check(actual: var, expected: var): void {
+                if (actual !== expected)
+                    throw new Error(`got ${actual}, expected ${expected}`);
+            }
+
+            function init(): void {
+                popouts.close();
+                Updates.onBattery = false;
+                reply("Pacman", "gdb 18.1-2.1 -> 18.1-3\nffmpeg 2:9.1-3.1 -> 2:9.1-4.1\n");
+                reply("AUR", "", "", 1);
+                reply("Dots", "feat(hypr): add a keybind\n");
+                reply("Flatpak", "LibreOffice\t26.8.3.1\nMesa (Extra)\t\n");
+                reply("Firmware", JSON.stringify({
+                    Devices: []
+                }, null, 2));
+                refresh();
+                wait(600); // the popouts close
+            }
+
+            function newBios(): void {
+                reply("Firmware", JSON.stringify({
+                    Devices: [
+                        {
+                            Name: "System Firmware",
+                            Version: "2.19.0",
+                            Releases: [
+                                {
+                                    Version: "2.20.0"
+                                },
+                                {
+                                    Version: "2.19.5"
+                                }
+                            ]
+                        }
+                    ]
+                }, null, 2));
+                refresh();
+            }
+
+            // QtTest's own runner prints nothing outside qmltestrunner, which can't load caelestia.
+            function run(): void {
+                let failed = 0;
+                const attempt = (name, body) => {
+                    try {
+                        body();
+                        console.info("PASS", name);
+                    } catch (error) {
+                        failed++;
+                        console.error("FAIL", name, error.message, error.stack);
+                    }
+                };
+                exec("mkdir", "-p", dir, Paths.config);
+                // The container doesn't have the font of the icons, so it shows their names, which are too wide for the bar.
+                icon().implicitWidth = 20;
+                for (const entry of GlobalConfig.bar.statusIcons.values)
+                    entry.enabled = false;
+                for (const entry of GlobalConfig.bar.entries.values)
+                    entry.enabled = entry.id === "statusIcons";
+                attempt("defaults_without_the_tools", defaultsWithoutTheTools);
+                attempt("default_commands", defaultCommands);
+                configure([source("Pacman", {
+                        update: `echo system >> '${dir}/updated'`
+                    }), source("AUR", {
+                        update: `echo system >> '${dir}/updated'`
+                    }), source("Dots", {
+                        update: `echo system >> '${dir}/updated'`
+                    }), source("Flatpak", {
+                        update: `echo flatpak >> '${dir}/updated'; false`
+                    }), source("Firmware", {
+                        update: `echo firmware >> '${dir}/updated'`,
+                        separate: true,
+                        needsCharger: true,
+                        note: "It may restart"
+                    })]);
+                // Runs the command without a window, with Enter already pressed.
+                Updates.terminal = ["sh", "-c", `echo | "$@" > '${dir}/terminal' 2>&1`, "sh"];
+                for (const name in test)
+                    if (name.startsWith("test_"))
+                        attempt(name, () => {
+                            init();
+                            test[name]();
+                        });
+                Qt.exit(failed ? 1 : 0);
+            }
+
+            // The container has none of them, and no home folder.
+            function defaultsWithoutTheTools(): void {
+                refresh();
+                check(Updates.config.sources.length, 5);
+                check(Updates.sources.map(s => s.modelData.name).join(), "");
+                check(Updates.hasUpdates, false);
+                check(icon().height, 0);
+            }
+
+            // With real git repositories, and fakes of the other tools.
+            function defaultCommands(): void {
+                const command = name => Updates.config.sources.find(s => s.name === name).check;
+                exec("sh", "-euc", `
+                    cd "$1" && mkdir bin state state/caelestia
+                    export XDG_STATE_HOME="$1/state" PATH="$1/bin:$PATH"
+                    export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a
+                    git init -qb main origin
+                    git -C origin commit -qm old --allow-empty
+                    git clone -q origin state/caelestia/dots
+                    printf '{"aur_helper": "paru", "applied_rev": "%s", "packages": {}}' "$(git -C origin rev-parse HEAD)" > state/caelestia/dots-state.json
+                    [ -z "$(sh -c "$2")" ]
+                    git -C origin commit -qm 'feat: one' --allow-empty
+                    git -C origin commit -qm 'fix: two' --allow-empty
+                    [ "$(sh -c "$2")" = "$(printf 'fix: two\\nfeat: one')" ]
+
+                    cat > bin/flatpak << 'END'
+                    case $* in
+                        remotes*) printf 'flathub\\tsystem\\nflathub\\tuser\\nlocal-origin\\tuser,no-enumerate,no-gpg-verify\\n' ;;
+                        *--system*flathub) printf 'Mesa\\t26\\n' ;;
+                        *--user*flathub) printf 'LibreOffice\\t27\\n' ;;
+                        *) echo "error: no summary" >&2; exit 1 ;;
+                    esac
+END
+                    printf '#!/bin/sh\\n. "$0.sh"' > bin/run
+                    mv bin/flatpak bin/flatpak.sh && cp bin/run bin/flatpak && chmod +x bin/flatpak
+                    [ "$(sh -c "$3")" = "$(printf 'Mesa\\t26\\nLibreOffice\\t27')" ]
+
+                    # A git package that doesn't answer must not hide the others.
+                    echo '[ "$*" = "-Qua --nodevel" ] && echo "yay 1 -> 2" || { echo "error: timed out" >&2; exit 1; }' > bin/paru.sh
+                    cp bin/run bin/paru && chmod +x bin/paru
+                    [ "$(sh -c "$4" 2>&1)" = "yay 1 -> 2" ]
+                `, "sh", dir, command("Dots"), command("Flatpak"), command("AUR"));
+            }
+
+            function test_hidden_when_up_to_date(): void {
+                tryVerify(() => icon().height > 10);
+                for (const name of ["Pacman", "Dots", "Flatpak"])
+                    reply(name, "");
+                refresh();
+                tryVerify(() => icon().height === 0);
+                check(Updates.hasUpdates, false);
+                newBios();
+                tryVerify(() => icon().height > 10);
+            }
+
+            function test_popout(): void {
+                hover();
+                check(popouts.currentName, "updates");
+                const counts = Updates.main.map(s => `${s.modelData.name} ${s.updates.length}`).join();
+                check(counts, "Pacman 2,AUR 0,Dots 1,Flatpak 2");
+                for (const name of ["Pacman", "AUR", "Dots", "Flatpak"])
+                    check(shows(name), true);
+                check(shows("Firmware"), false);
+                check(shows("Check failed"), false);
+                check(shows("Just now"), true);
+            }
+
+            function test_bios(): void {
+                const dot = find(icon(), i => i.objectName === "dot");
+                check(dot.visible, false);
+                newBios();
+                check(dot.visible, true);
+                check(Updates.count, 5); // not counted with the others
+                hover();
+                check(shows("New BIOS update"), true);
+                openDetails();
+                check(shows("BIOS 2.19.0 → 2.20.0"), true);
+                check(shows("It may restart"), true);
+                check(shows("Without BIOS"), true);
+                Updates.onBattery = true;
+                check(shows("Plug in the charger to install it"), true);
+                mouseClick(button("Update BIOS"));
+                check(popouts.detachedMode, "updates");
+                Updates.onBattery = false;
+                write("updated", "\n");
+                mouseClick(button("Update BIOS"));
+                check(popouts.detachedMode, "");
+                tryVerify(() => read("updated").trim() === "firmware");
+            }
+
+            function test_only_bios(): void {
+                for (const name of ["Pacman", "Dots", "Flatpak"])
+                    reply(name, "");
+                newBios();
+                hover();
+                check(button("Update all"), null);
+                openDetails();
+                check(button("Update all"), null);
+                check(!!button("Update BIOS"), true);
+            }
+
+            function test_details(): void {
+                openDetails();
+                for (const text of ["5 updates, just now", "gdb", "18.1-2.1 →", "18.1-3", "ffmpeg"])
+                    check(shows(text), true);
+                mouseClick(button("Flatpak  2"));
+                wait(200);
+                for (const text of ["LibreOffice", "26.8.3.1", "Mesa (Extra)"])
+                    check(shows(text), true);
+                check(shows("gdb"), false);
+                mouseClick(button("AUR  0"));
+                wait(200);
+                check(shows("Nothing to update"), true);
+                mouseClick(button("close"));
+                check(popouts.detachedMode, "");
+                tryVerify(() => !button("close"));
+            }
+
+            function test_escape_closes_the_details(): void {
+                openDetails();
+                popouts.forceActiveFocus();
+                keyClick(Qt.Key_Escape);
+                check(popouts.detachedMode, "");
+            }
+
+            // Each command once, in the order of the sources, then a new check asked by the terminal.
+            function test_update_all(): void {
+                newBios();
+                hover();
+                write("updated", "\n");
+                const before = runs("Pacman");
+                reply("Pacman", "");
+                mouseClick(button("Update all"));
+                check(popouts.hasCurrent, false);
+                tryVerify(() => Updates.count === 3);
+                check(read("updated").trim(), "system\nflatpak");
+                check(runs("Pacman"), before + 1);
+                tryVerify(() => read("terminal").includes("Press Enter"));
+                check(read("terminal").includes("These commands failed"), true); // the one of Flatpak
+            }
+
+            // The update of a source with nothing to update isn't run.
+            function test_update_only_what_is_needed(): void {
+                for (const name of ["Pacman", "Dots"])
+                    reply(name, "");
+                refresh();
+                write("updated", "\n");
+                openDetails();
+                mouseClick(button("Update all"));
+                check(popouts.detachedMode, "");
+                tryVerify(() => read("updated").trim() === "flatpak");
+            }
+
+            function test_error(): void {
+                reply("Pacman", "", "==> ERROR: Cannot fetch updates\n", 1);
+                reply("AUR", "", "error: offline\n", 1);
+                refresh();
+                check(Updates.count, 5); // the last known updates are kept
+                hover();
+                check(shows("Check failed"), true);
+                openDetails();
+                check(shows("Check failed: ==> ERROR: Cannot fetch updates"), true);
+                check(shows("gdb"), true);
+                reply("AUR", "", "", 1); // nothing to update, for paru
+                refresh();
+                check(Updates.sources[1].error, "");
+            }
+
+            function test_firmware_error(): void {
+                reply("Firmware", "", "fwupd is not running\n", 1);
+                refresh();
+                hover();
+                check(shows("Firmware"), true);
+                check(shows("Check failed"), true);
+                reply("Firmware", "{ broken");
+                refresh();
+                check(Updates.sources[4].error.startsWith("Unreadable reply"), true);
+            }
+
+            // Not a missing optional tool, but a mistake in the user's file.
+            function test_missing_command(): void {
+                reply("AUR", "", "sh: paruu: not found\n", 127);
+                refresh();
+                check(Updates.sources.length, 5);
+                check(Updates.sources[1].error, "sh: paruu: not found");
+            }
+
+            function test_lines(): void {
+                reply("Pacman", "a-b 1:2-3 -> 1:2-4\nheld 1 -> 2 [ignored]\n\nfix: rename a -> b in c\n");
+                refresh();
+                check(JSON.stringify(Updates.sources[0].updates), JSON.stringify([
+                    {
+                        from: "1:2-3",
+                        name: "a-b",
+                        to: "1:2-4"
+                    },
+                    {
+                        from: "",
+                        name: "fix: rename a -> b in c",
+                        to: ""
+                    }
+                ]));
+            }
+
+            // A check asked during another one, such as at the end of an update, is not lost.
+            function test_check_during_a_check(): void {
+                const before = runs("Pacman");
+                Updates.check();
+                tryVerify(() => Updates.checking);
+                Updates.check();
+                Updates.check();
+                tryVerify(() => !Updates.checking && !Updates.checkAgain);
+                wait(300);
+                tryVerify(() => !Updates.checking);
+                check(runs("Pacman"), before + 2);
+            }
+
+            function test_refresh_button(): void {
+                hover();
+                const before = runs("Pacman");
+                mouseClick(button("refresh"));
+                tryVerify(() => runs("Pacman") === before + 1);
+            }
+
+            function test_age(): void {
+                const at = mins => Updates.checkedText(new Date(Updates.lastCheck.getTime() + mins * 60000));
+                check([0, 1, 59, 60, 150].map(at).join(), "Just now,1 min ago,59 min ago,1 h ago,2 h ago");
+            }
+
+            // Runs last: the previous sources stay, with a message.
+            function test_z_broken_config(): void {
+                const toasts = Toaster.toasts.length;
+                write(`${Paths.config}/updates.json`, "{");
+                refresh();
+                tryVerify(() => Toaster.toasts.length > toasts);
+                check(Updates.sources.length, 5);
+            }
+
+            when: false
+            onReadyChanged: Qt.callLater(run)
+        }
+    }
+}

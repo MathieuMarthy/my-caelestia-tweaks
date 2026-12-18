@@ -92,7 +92,25 @@ Type `- ` at the start of a line for a bullet, or `[] ` for a checkbox. Enter co
 
 The tab saves within a second of each change, unencrypted, in `~/.local/share/caelestia/notes.json`. Removing the module keeps this file. Stop the shell before editing it by hand, or your changes will be overwritten.
 
+### updates
 
+Adds an icon to the status icons of the bar when there are updates: packages, AUR, caelestia dots, Flatpak and firmware. Hover it for the number of updates of each source and a button that installs them all in a terminal. The details list each update. Firmware, such as the BIOS, has its own button there, and a dot on the icon.
+
+It checks every two hours, and after each update started from the panel. `caelestia shell updates check` does it too. When a check fails, for example offline, the last known updates stay and the panel says so.
+
+By default, it uses `checkupdates` (from `pacman-contrib`), `paru`, `git`, `flatpak` and `fwupdmgr`, and leaves out the sources whose tool is not installed. To find new firmware, fwupd also needs its list to be refreshed: `sudo systemctl enable --now fwupd-refresh.timer`.
+
+To change the sources, copy `modules/updates/files/assets/updates.json` to `~/.config/caelestia/updates.json` and edit it. The next check reads it. `caelestia update` only works if you installed the dots with `caelestia install`: otherwise, use `paru -Syu` for Pacman and AUR.
+
+| Key | Effect |
+|---|---|
+| `interval` | minutes between two checks, at least 5 |
+| `name`, `icon` | shown in the panel, with the name of a [Material Symbol](https://fonts.google.com/icons) |
+| `check` | shell command that prints one update per line: `name old -> new`, or a name and a version separated by a tab, or any text. The JSON of `fwupdmgr` works too. It has failed if it exits with an error code and prints an error |
+| `update` | shell command that installs them. "Update all" runs the commands in the order of the file, and only once when several sources have the same one |
+| `separate` | `true` to leave it out of "Update all" and give it its own button |
+| `needsCharger` | `true` to turn that button off on battery |
+| `note` | text shown next to that button |
 
 ## How it works
 
