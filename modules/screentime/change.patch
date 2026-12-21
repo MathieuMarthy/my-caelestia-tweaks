@@ -1,0 +1,38 @@
+diff --git a/modules/dashboard/Content.qml b/modules/dashboard/Content.qml
+index b5abdbb..15e3d4f 100644
+--- a/modules/dashboard/Content.qml
++++ b/modules/dashboard/Content.qml
+@@ -44,2 +44,8 @@ Item {
+         ];
++        allTabs.push({
++            component: screenTimeComponent,
++            iconName: "hourglass_top",
++            text: Tr.tr("Screen time"),
++            enabled: true
++        });
+         return allTabs.filter(tab => tab.enabled);
+@@ -180,6 +186,12 @@ Item {
+                 Performance {}
+             }
+ 
++            Component {
++                id: screenTimeComponent
++
++                ScreenTimeTab {}
++            }
++
+             Component {
+                 id: weatherComponent
+ 
+diff --git a/shell.qml b/shell.qml
+index b224a30..f0a8d62 100644
+--- a/shell.qml
++++ b/shell.qml
+@@ -24,6 +24,7 @@ ShellRoot {
+         Notifs;
+         Players;
+         Brightness;
++        ScreenTime;
+         Weather.reload();
+ 
+         if (GlobalConfig.utilities.vpn.enabled)
