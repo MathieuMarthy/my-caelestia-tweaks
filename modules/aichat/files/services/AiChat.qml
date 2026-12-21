@@ -183,7 +183,7 @@ Singleton {
                 parts: chat.parts
             });
             if (chat.finishReason && !["STOP", "MAX_TOKENS"].includes(chat.finishReason))
-                messages.setProperty(last, "text", `${text}\n\n*${Tr.tr("Stopped by the model: %1").arg(chat.finishReason)}*`);
+                error = Tr.tr("Stopped by the model: %1").arg(chat.finishReason);
             messages.setProperty(last, "done", true);
             return;
         }
