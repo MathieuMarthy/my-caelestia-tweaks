@@ -28,6 +28,45 @@ Item {
         return text.replace(/!\[/g, "!\u200b[").replace(/</g, "<\u200b");
     }
 
+    // Splits a reply into prose and fenced code: [{code, text}]. A fence still open, as while the reply comes, runs to the end.
+    function blocks(text: string): var {
+        const blocks = [
+            {
+                code: false,
+                lines: []
+            }
+        ];
+        let fence = "";
+        let indent = 0; // of the last fence, as in a list
+        for (const line of text.split("\n")) {
+            const opening = fence ? null : /^((?: *(?:[-*+]|\d+[.)]) )? *)(`{3,}|~{3,})[^`]*$/.exec(line);
+            const closing = fence && line.trim().startsWith(fence) && /^(`+|~+)$/.test(line.trim());
+            if (opening) {
+                if (opening[1].trim()) // the fence is on the line of the bullet or number
+                    blocks[blocks.length - 1].lines.push(opening[1]);
+                indent = opening[1].length;
+            }
+            if (opening || closing) {
+                fence = opening ? opening[2] : "";
+                blocks.push({
+                    code: !!opening,
+                    lines: []
+                });
+                continue;
+            }
+            if (!fence && line.trim() && line.search(/\S/) < indent) { // the end of the list item
+                indent = 0;
+                blocks[blocks.length - 1].lines.push(""); // or a "2." would continue the paragraph above
+            }
+            // The prose after the code of a list item too: without its list, Markdown would show it as code.
+            blocks[blocks.length - 1].lines.push(line.replace(new RegExp(`^ {0,${indent}}`), ""));
+        }
+        return blocks.map(b => ({
+                    code: b.code,
+                    text: b.lines.join("\n")
+                })).filter(b => b.text.trim());
+    }
+
     function send(): void {
         AiChat.send(input.text);
         list.stick = true;
@@ -371,6 +410,7 @@ Item {
         required property string images
         required property bool done
         readonly property bool user: role === "user"
+        readonly property var blocks: user ? [] : root.blocks(text)
 
         width: ListView.view.width
         implicitHeight: user ? userColumn.implicitHeight : modelRow.implicitHeight
@@ -460,16 +500,53 @@ Item {
                     }
                 }
 
-                StyledText {
-                    Layout.fillWidth: true
-                    visible: message.text
-                    text: root.safeMarkdown(message.text)
-                    textFormat: Text.MarkdownText
-                    color: Colours.palette.m3onSurface
-                    wrapMode: Text.Wrap
-                    onLinkActivated: link => {
-                        if (/^https?:\/\//.test(link))
-                            Qt.openUrlExternally(link);
+                Repeater {
+                    model: message.blocks.length // not the blocks, which would all be created again with each piece of the reply
+
+                    StyledRect {
+                        id: block
+
+                        required property int index
+                        readonly property bool code: message.blocks[index]?.code ?? false
+                        readonly property string text: message.blocks[index]?.text ?? ""
+
+                        objectName: code ? "code" : "prose" // for the tests
+
+                        Layout.fillWidth: true
+                        implicitHeight: blockRow.implicitHeight + blockRow.anchors.margins * 2
+                        radius: Tokens.rounding.medium
+                        color: code ? Colours.tPalette.m3surfaceContainer : "transparent"
+
+                        RowLayout {
+                            id: blockRow
+
+                            anchors.fill: parent
+                            anchors.margins: block.code ? Tokens.padding.medium : 0
+                            spacing: Tokens.spacing.small
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: block.code ? block.text.replace(/\t/g, "    ") : root.safeMarkdown(block.text)
+                                textFormat: block.code ? Text.PlainText : Text.MarkdownText
+                                font: block.code ? Tokens.font.mono.small : Tokens.font.body.small
+                                color: Colours.palette.m3onSurface
+                                wrapMode: Text.Wrap
+                                onLinkActivated: link => {
+                                    if (/^https?:\/\//.test(link))
+                                        Qt.openUrlExternally(link);
+                                }
+                            }
+
+                            IconButton {
+                                Layout.alignment: Qt.AlignTop
+                                visible: block.code
+                                disabled: !message.done
+                                type: IconButton.Text
+                                font: Tokens.font.icon.small
+                                icon: "content_copy"
+                                onClicked: Quickshell.clipboardText = block.text
+                            }
+                        }
                     }
                 }
 

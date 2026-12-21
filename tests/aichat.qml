@@ -156,6 +156,42 @@ ShellRoot {
                 tryVerify(() => !choices().visible);
             }
 
+            // An event of the API with a piece of the reply.
+            function event(text: string): string {
+                return `data: ${JSON.stringify({
+                    candidates: [
+                        {
+                            content: {
+                                parts: [
+                                    {
+                                        text
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                })}`;
+            }
+
+            // The blocks of the reply shown, from top to bottom: "code" or "prose".
+            function shownBlocks(name: string): list<Item> {
+                const found = [];
+                find(tab(), i => {
+                    if (i.visible && i.objectName === name)
+                        found.push(i);
+                    return false;
+                });
+                return found;
+            }
+
+            function blockText(block: Item): StyledText {
+                return find(block, i => i instanceof StyledText) as StyledText;
+            }
+
+            function blockButton(block: Item): IconButton {
+                return find(block, i => i instanceof IconButton) as IconButton;
+            }
+
             function setReply(text: string, code: int): void {
                 write("reply", text);
                 write("code", `${code ?? 0}`);
@@ -630,23 +666,17 @@ esac
             // look like code to a simple parser, but not to Markdown.
             function test_no_images_in_reply(): void {
                 const text = "<img src=\"https://example.com/a\"> ![a](https://example.com/b) `Vec<i32>` \\`![c](https://example.com/c)`\n````\n```\n![d](https://example.com/d)\n````";
-                setReply(`data: ${JSON.stringify({
-                    candidates: [
-                        {
-                            content: {
-                                parts: [
-                                    {
-                                        text
-                                    }
-                                ]
-                            }
-                        }
-                    ]
-                })}`);
+                setReply(event(text));
                 ask("Hi");
-                const shown = (find(tab(), i => i.visible && i instanceof StyledText && i.textFormat === Text.MarkdownText) as StyledText).text;
+                const [prose, end] = shownBlocks("prose");
+                check(end, undefined);
+                check(blockText(prose).textFormat, Text.MarkdownText);
+                const shown = blockText(prose).text;
                 check(/!\[|<[a-z/!?]/i.test(shown), false);
-                check(shown.replace(/\u200b/g, ""), text); // otherwise the same
+                check(shown.replace(/\u200b/g, ""), text.split("\n````")[0]); // otherwise the same
+                const [code] = shownBlocks("code");
+                check(blockText(code).textFormat, Text.PlainText);
+                check(blockText(code).text, "```\n![d](https://example.com/d)");
                 check(AiChat.messages.get(1).text, text); // copied as it is
             }
 
@@ -654,6 +684,69 @@ esac
                 ask("Hi");
                 mouseClick(button("content_copy"));
                 check(Quickshell.clipboardText, "Hello **world**");
+            }
+
+            // Each block of code has its own button, which copies it alone, exactly and without a final new line.
+            function test_copy_code(): void {
+                const code = "if a <b> && ![c]:\n\tprint('d')\n\n    # **e**";
+                setReply(event(`Save **this**:\n\n\`\`\`python\n${code}\n\`\`\`\nThen run:\n~~~\npython a.py\n~~~\nDone`));
+                ask("Hi");
+                const blocks = shownBlocks("code");
+                check(blocks.length, 2);
+                check(blockText(blocks[0]).textFormat, Text.PlainText);
+                check(blockText(blocks[0]).text, code.replace("\t", "    "));
+                check(shownBlocks("prose").map(b => blockText(b).text).join("|"), "Save **this**:\n|Then run:|Done");
+                wait(100); // laid out on the next frame
+                check(blocks[1].y >= blocks[0].y + blocks[0].height, true);
+                check(blocks[0].height >= blockText(blocks[0]).contentHeight, true);
+                mouseClick(blockButton(blocks[0]));
+                check(Quickshell.clipboardText, code);
+                mouseClick(blockButton(blocks[1]));
+                check(Quickshell.clipboardText, "python a.py");
+            }
+
+            // A long line wraps, and leaves room for the button.
+            function test_long_code(): void {
+                setReply(event(`\`\`\`\n${"a".repeat(500)}\n\`\`\``));
+                ask("Hi");
+                wait(100);
+                const [block] = shownBlocks("code");
+                const text = blockText(block);
+                check(text.lineCount > 1, true);
+                check(text.contentWidth <= text.width, true);
+                check(blockButton(block).x >= text.x + text.width, true);
+                check(blockButton(block).mapToItem(block, blockButton(block).width, 0).x <= block.width, true);
+            }
+
+            // While the reply comes, the code already shows, but can't be copied before it is complete.
+            function test_code_while_replying(): void {
+                setReply([event("Run:\n```sh\nls"), "", "SLEEP", "SLEEP", event(" -l\n```\n")].join("\n"));
+                mouseClick(input());
+                type("Hi\n");
+                tryVerify(() => shownBlocks("code").length === 1);
+                const [block] = shownBlocks("code");
+                check(blockText(block).text, "ls");
+                check(blockButton(block).disabled, true);
+                tryVerify(() => !AiChat.busy);
+                check(shownBlocks("code")[0], block); // not created again
+                check(blockText(block).text, "ls -l");
+                check(blockButton(block).disabled, false);
+            }
+
+            function test_blocks(): void {
+                const cases = [
+                    // No code, or only inline.
+                    ["", []], ["a\n\nb", ["a\n\nb"]], ["Use `ls`", ["Use `ls`"]], ["```ls``` lists", ["```ls``` lists"]],
+                    // A fence ends with one at least as long, of the same kind.
+                    ["````md\n```sh\nls\n```\n~~~~\n`````\nb", [["```sh\nls\n```\n~~~~"], "b"]],
+                    // In a list, the code and what follows lose the indentation of the fence, and only it.
+                    ["1. Run:\n\n    ```sh\n    if a\n      b\n    ```\n\n    Then:\n2. c\n    - d", ["1. Run:\n", ["if a\n  b"], "\nThen:\n\n2. c\n    - d"]],
+                    // On the line of the bullet.
+                    ["- ```sh\n  ls\n  ```\n- b", ["- ", ["ls"], "\n- b"]],
+                    // Empty.
+                    ["a\n```\n```\nb", ["a", "b"]]];
+                for (const [text, expected] of cases)
+                    check(JSON.stringify(tab().blocks(text).map(b => b.code ? [b.text] : b.text)), JSON.stringify(expected));
             }
 
             // While this is true, the dashboard has the keyboard.
