@@ -173,7 +173,7 @@ Singleton {
                         times.push([day, app, data[day][app]]);
                 if (!data || data.constructor !== Object || times.some(([day, , seconds]) => !day.startsWith(modelData) || !(seconds >= 0)))
                     throw new Error("not a list of days");
-                // Added to what was counted while the file was loading. Not with add(), which updates the tab each time.
+                // Added to what was counted while the file was loading. Not with add(), which updates the page each time.
                 for (const [day, app, seconds] of times) {
                     const apps = days[day] ?? {};
                     apps[app] = (apps[app] ?? 0) + seconds * 1000;

@@ -1,29 +1,39 @@
-diff --git a/modules/dashboard/Content.qml b/modules/dashboard/Content.qml
-index b5abdbb..15e3d4f 100644
---- a/modules/dashboard/Content.qml
-+++ b/modules/dashboard/Content.qml
-@@ -44,2 +44,8 @@ Item {
-         ];
-+        allTabs.push({
-+            component: screenTimeComponent,
-+            iconName: "hourglass_top",
-+            text: Tr.tr("Screen time"),
-+            enabled: true
-+        });
-         return allTabs.filter(tab => tab.enabled);
-@@ -180,6 +186,12 @@ Item {
-                 Performance {}
-             }
+diff --git a/modules/nexus/PageCompRegistry.qml b/modules/nexus/PageCompRegistry.qml
+index 6377b1b..b7ae1e4 100644
+--- a/modules/nexus/PageCompRegistry.qml
++++ b/modules/nexus/PageCompRegistry.qml
+@@ -94,6 +94,14 @@ QtObject {
+         },
  
-+            Component {
-+                id: screenTimeComponent
-+
-+                ScreenTimeTab {}
+         // System
++        Component {
++            // Screen time
++            StackPage {
++                Component {
++                    ScreenTimePage {}
++                }
 +            }
-+
-             Component {
-                 id: weatherComponent
++        },
+         Component {
+             PlaceholderComp {}
+         },
+diff --git a/modules/nexus/PageRegistry.qml b/modules/nexus/PageRegistry.qml
+index 90de4fb..94e1758 100644
+--- a/modules/nexus/PageRegistry.qml
++++ b/modules/nexus/PageRegistry.qml
+@@ -44,6 +44,12 @@ QtObject {
+         },
  
+         // System
++        {
++            label: Tr.tr("Screen time"),
++            icon: "hourglass_top",
++            description: Tr.tr("Time spent in each app"),
++            category: "system"
++        },
+         {
+             label: Tr.tr("Updates"),
+             icon: "update",
 diff --git a/shell.qml b/shell.qml
 index b224a30..f0a8d62 100644
 --- a/shell.qml
