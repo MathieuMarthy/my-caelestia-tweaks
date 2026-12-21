@@ -98,6 +98,14 @@ Type `- ` at the start of a line for a bullet, or `[] ` for a checkbox. Enter co
 
 The tab saves within a second of each change, unencrypted, in `~/.local/share/caelestia/notes.json`. Removing the module keeps this file. Stop the shell before editing it by hand, or your changes will be overwritten.
 
+### screentime
+
+Adds a Screen time tab to the dashboard: the time spent each day of the week, and the apps used on the selected day.
+
+Only the active window counts, not the apps in the background, and nothing counts while the session is locked, the computer is asleep or the screen is off, to within a minute for the screen. The time keeps running when you leave the computer unlocked, so watching a video counts. A program in a terminal counts as the terminal, and a website as the browser. The average leaves out today and the days without the computer.
+
+The history starts when the module is installed, and is kept without limit, at about 100 KB a year. Only the names of the apps and their durations are saved, unencrypted, in one file per month in `~/.local/share/caelestia/screentime`. Removing the module keeps them. They are saved every 5 minutes, and when the screen locks or the computer goes to sleep, so up to 5 minutes can be lost when the shell stops. Stop the shell before editing them by hand, or your changes will be overwritten.
+
 ### updates
 
 Adds an icon to the status icons of the bar when there are updates: packages, AUR, caelestia dots, Flatpak and firmware. Hover it for the number of updates of each source and a button that installs them all. The details list each update, with a button that installs only those of the selected source. Firmware, such as the BIOS, has its own button there, and a dot on the icon.
