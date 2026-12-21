@@ -106,7 +106,7 @@ The tab saves within a second of each change, unencrypted, in `~/.local/share/ca
 
 Adds a Screen time page to caelestia's settings: the time spent each day of the week, and the apps used on the selected day.
 
-Only the active window counts, not the apps in the background, and nothing counts while the session is locked, the computer is asleep or the screen is off, to within a minute for the screen. The time keeps running when you leave the computer unlocked, so watching a video counts. A program in a terminal counts as the terminal, and a website as the browser. The average leaves out today and the days without the computer.
+Only the active window counts, not the apps in the background, and nothing counts while the session is locked, the computer is asleep or the screen is off, to within a minute for the screen. The time keeps running when you leave the computer unlocked, so watching a video counts. A program in a terminal counts as the terminal, and a website as the browser. A Steam game takes the name and icon of the shortcut that Steam creates for it, if you kept it. The average leaves out today and the days without the computer.
 
 The history starts when the module is installed, and is kept without limit, at about 100 KB a year. Only the names of the apps and their durations are saved, unencrypted, in one file per month in `~/.local/share/caelestia/screentime`. Removing the module keeps them. They are saved every 5 minutes, and when the screen locks or the computer goes to sleep, so up to 5 minutes can be lost when the shell stops. Stop the shell before editing them by hand, or your changes will be overwritten.
 

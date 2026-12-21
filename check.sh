@@ -19,6 +19,8 @@ check_modules() (
     sandbox=$(mktemp -d)
     trap 'rm -rf "$sandbox"' EXIT
     XDG_CONFIG_HOME=$sandbox/config ./tweaks install "$@" || return 1
+    # As in a real home: Quickshell only watches the folders of apps that exist when it starts.
+    mkdir -p "$sandbox/home/.local/share/applications" || return 1
 
     code=0
     shell=$sandbox/config/quickshell/caelestia

@@ -44,7 +44,7 @@ PageBase {
     readonly property int steps: Math.max(1, Math.ceil(longest / step))
 
     readonly property real selectedTime: total(ScreenTime.day(selectedKey))
-    readonly property int maxApps: 6
+    readonly property int maxApps: 20
     readonly property var apps: {
         const all = Object.entries(ScreenTime.day(selectedKey)).map(([name, time]) => ({
                     name,
@@ -385,8 +385,17 @@ PageBase {
 
         required property int index
         readonly property var app: root.apps[index] ?? null
+        // A game run by Steam has the class steam_app_<id>, and the shortcut that Steam creates has the icon steam_icon_<id>.
+        readonly property string steamIcon: app?.name.replace(/^steam_app_(\d+)$/, "steam_icon_$1") ?? ""
         // The list is empty until the entries are loaded, and heuristicLookup() alone doesn't update then.
-        readonly property DesktopEntry entry: app?.name && DesktopEntries.applications.values.length ? DesktopEntries.heuristicLookup(app.name) : null
+        readonly property DesktopEntry entry: {
+            const entries = DesktopEntries.applications.values;
+            if (!app?.name || !entries.length)
+                return null;
+            if (steamIcon !== app.name)
+                return entries.find(e => e.icon === steamIcon) ?? null;
+            return DesktopEntries.heuristicLookup(app.name);
+        }
         readonly property string iconPath: entry ? Quickshell.iconPath(entry.icon, true) : ""
 
         Layout.fillWidth: true
