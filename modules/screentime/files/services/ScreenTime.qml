@@ -26,7 +26,10 @@ Singleton {
     readonly property string folder: `${Paths.data}/screentime`
     property list<string> monthKeys: [dayKey(new Date()).slice(0, 7)]
     readonly property string firstDay: [].concat(...months.instances.map(m => Object.keys((m as Month).days))).sort()[0] ?? ""
-    property string error
+    readonly property string error: months.instances.map(m => (m as Month).error).find(e => e) ?? ""
+
+    property int countInterval: 60000
+    property int saveInterval: 300000
 
     function dayKey(date: date): string {
         return Qt.formatDate(date, "yyyy-MM-dd");
@@ -58,7 +61,7 @@ Singleton {
         const now = Date.now();
         const time = now - since;
         // It is called every minute, so a longer time means that the computer was asleep or that its clock changed.
-        if (counted && time > 0 && time < tick.interval * 1.5)
+        if (counted && time > 0 && time < countInterval * 1.5)
             add(counted, time, new Date(since));
         since = now;
         counted = app;
@@ -73,9 +76,7 @@ Singleton {
     Component.onCompleted: update()
 
     Timer {
-        id: tick
-
-        interval: 60000
+        interval: root.countInterval
         running: root.window && !SessionManager.locked
         repeat: true
         onTriggered: {
@@ -89,7 +90,7 @@ Singleton {
     Timer {
         id: saveTimer
 
-        interval: 300000
+        interval: root.saveInterval
         onTriggered: root.save()
     }
 
@@ -131,6 +132,7 @@ Singleton {
         property var days: ({})
         property bool ready // Until then, nothing is saved, so a file that can't be read is never overwritten.
         property bool changed
+        property string error
 
         function add(day: string, app: string, time: real): void {
             const apps = days[day] ?? {};
@@ -155,7 +157,7 @@ Singleton {
 
         function fail(reason: string): void {
             console.warn(`Unable to load the screen time: ${reason}`);
-            root.error = Tr.tr("Unable to read %1. Fix or move the file, then restart the shell.").arg(Paths.shortenHome(path));
+            error = Tr.tr("Unable to read %1. Fix or move the file, then restart the shell.").arg(Paths.shortenHome(path));
         }
 
         printErrors: false
@@ -171,10 +173,13 @@ Singleton {
                         times.push([day, app, data[day][app]]);
                 if (!data || data.constructor !== Object || times.some(([day, , seconds]) => !day.startsWith(modelData) || !(seconds >= 0)))
                     throw new Error("not a list of days");
-                // Added to what was counted while the file was loading
-                const counted = changed;
-                times.forEach(([day, app, seconds]) => add(day, app, seconds * 1000));
-                changed = counted;
+                // Added to what was counted while the file was loading. Not with add(), which updates the tab each time.
+                for (const [day, app, seconds] of times) {
+                    const apps = days[day] ?? {};
+                    apps[app] = (apps[app] ?? 0) + seconds * 1000;
+                    days[day] = apps;
+                }
+                daysChanged();
                 ready = true;
             } catch (e) {
                 fail(e);
@@ -186,11 +191,11 @@ Singleton {
             else
                 fail(FileViewError.toString(err));
         }
-        onSaved: root.error = ""
+        onSaved: error = ""
         onSaveFailed: err => {
             changed = true;
             console.warn(`Unable to save the screen time: ${FileViewError.toString(err)}`);
-            root.error = Tr.tr("Unable to save to %1. The last hours will be lost when the shell stops.").arg(Paths.shortenHome(path));
+            error = Tr.tr("Unable to save to %1. The last hours will be lost when the shell stops.").arg(Paths.shortenHome(path));
         }
     }
 }

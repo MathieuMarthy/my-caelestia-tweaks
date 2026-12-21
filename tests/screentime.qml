@@ -114,7 +114,8 @@ ShellRoot {
                 ScreenTime.screenOff = false;
                 ScreenTime.window = "";
                 ScreenTime.monthKeys = [];
-                ScreenTime.error = "";
+                ScreenTime.countInterval = minute;
+                ScreenTime.saveInterval = 5 * minute;
                 write(ScreenTime.dayKey(new Date()).slice(0, 7), "{}"); // what the previous test saved
             }
 
@@ -236,6 +237,42 @@ ShellRoot {
                 tryVerify(() => read(month).includes('"locktest":60'));
             }
 
+            function test_saves_before_sleep(): void {
+                const month = ScreenTime.dayKey(new Date()).slice(0, 7);
+                ScreenTime.window = "sleeptest";
+                pass(1);
+                tryVerify(() => ScreenTime.month(month).ready);
+                ScreenTime.since -= minute;
+                SessionManager.aboutToSleep();
+                tryVerify(() => read(month).includes('"sleeptest":120'));
+            }
+
+            // Without calling update() or save()
+            function test_counts_and_saves_by_itself(): void {
+                ScreenTime.countInterval = 400;
+                ScreenTime.saveInterval = 1500;
+                ScreenTime.window = "timertest";
+                tryVerify(() => /"timertest":[1-9]/.test(read(ScreenTime.dayKey(new Date()).slice(0, 7))));
+            }
+
+            // Several years of history must not block the shell when it starts.
+            function test_loads_quickly(): void {
+                const data = {};
+                for (let day = 1; day <= 31; day++) {
+                    const apps = data[`2026-07-${String(day).padStart(2, "0")}`] = {};
+                    for (let i = 0; i < 15; i++)
+                        apps[`app${i}`] = 60;
+                }
+                write("2026-07", JSON.stringify(data));
+                let changes = 0;
+                ScreenTime.addMonth("2026-07");
+                const month = ScreenTime.month("2026-07");
+                month.daysChanged.connect(() => changes++);
+                tryVerify(() => month.ready);
+                check(changes, 1);
+                check(Object.keys(month.days).length, 31);
+            }
+
             // What is counted before the file is loaded is added to it.
             function test_counts_while_loading(): void {
                 write("2026-05", '{"2026-05-01":{"firefox":60}}');
@@ -259,7 +296,14 @@ ShellRoot {
                     wait(100);
                     check(read("2026-06"), text);
                 }
+                // Another month that is saved doesn't hide the error.
+                add("firefox", 1, 2026, 8, 1);
+                tryVerify(() => ScreenTime.month("2026-08").ready);
+                ScreenTime.save();
+                tryVerify(() => read("2026-08"));
+                wait(100);
                 open();
+                check(ScreenTime.error.startsWith("Unable to read"), true);
                 checkTexts(ScreenTime.error);
                 write("2026-06", "{}");
             }
