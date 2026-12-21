@@ -40,7 +40,7 @@ Item {
         let indent = 0; // of the last fence, as in a list
         for (const line of text.split("\n")) {
             const opening = fence ? null : /^((?: *(?:[-*+]|\d+[.)]) )? *)(`{3,}|~{3,})[^`]*$/.exec(line);
-            const closing = fence && line.trim().startsWith(fence) && /^(`+|~+)$/.test(line.trim());
+            const closing = fence && line.search(/\S/) < indent + 4 && line.trim().startsWith(fence) && /^(`+|~+)$/.test(line.trim());
             if (opening) {
                 if (opening[1].trim()) // the fence is on the line of the bullet or number
                     blocks[blocks.length - 1].lines.push(opening[1]);
@@ -54,8 +54,8 @@ Item {
                 });
                 continue;
             }
-            if (!fence && line.trim() && line.search(/\S/) < indent) { // the end of the list item
-                indent = 0;
+            if (!fence && line.trim() && line.search(/\S/) < indent) { // the end of the list item, maybe inside another one
+                indent = line.search(/\S/);
                 blocks[blocks.length - 1].lines.push(""); // or a "2." would continue the paragraph above
             }
             // The prose after the code of a list item too: without its list, Markdown would show it as code.
@@ -526,7 +526,8 @@ Item {
 
                             StyledText {
                                 Layout.fillWidth: true
-                                text: block.code ? block.text.replace(/\t/g, "    ") : root.safeMarkdown(block.text)
+                                // Code too, as a block can turn into prose while the reply comes.
+                                text: root.safeMarkdown(block.code ? block.text.replace(/\t/g, "    ") : block.text)
                                 textFormat: block.code ? Text.PlainText : Text.MarkdownText
                                 font: block.code ? Tokens.font.mono.small : Tokens.font.body.small
                                 color: Colours.palette.m3onSurface

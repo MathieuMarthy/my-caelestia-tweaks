@@ -487,11 +487,12 @@ esac
                 check(AiChat.messages.count, 0);
             }
 
+            // The reason stays out of the reply, or it would be copied with the code.
             function test_stopped_by_model(): void {
-                setReply(`data: {"candidates": [{"content": {"parts": [{"text": "Hel"}]}, "finishReason": "RECITATION"}]}`);
+                setReply(`data: {"candidates": [{"content": {"parts": [{"text": "\`\`\`\\nls"}]}, "finishReason": "RECITATION"}]}`);
                 ask("Hi");
-                check(AiChat.messages.get(1).text, "Hel\n\n*Stopped by the model: RECITATION*");
-                check(AiChat.error, "");
+                check(AiChat.messages.get(1).text, "```\nls");
+                check(AiChat.error, "Stopped by the model: RECITATION");
             }
 
             function test_image(): void {
@@ -676,7 +677,7 @@ esac
                 check(shown.replace(/\u200b/g, ""), text.split("\n````")[0]); // otherwise the same
                 const [code] = shownBlocks("code");
                 check(blockText(code).textFormat, Text.PlainText);
-                check(blockText(code).text, "```\n![d](https://example.com/d)");
+                check(blockText(code).text, "```\n!\u200b[d](https://example.com/d)");
                 check(AiChat.messages.get(1).text, text); // copied as it is
             }
 
@@ -694,7 +695,7 @@ esac
                 const blocks = shownBlocks("code");
                 check(blocks.length, 2);
                 check(blockText(blocks[0]).textFormat, Text.PlainText);
-                check(blockText(blocks[0]).text, code.replace("\t", "    "));
+                check(blockText(blocks[0]).text.replace(/\u200b/g, ""), code.replace("\t", "    "));
                 check(shownBlocks("prose").map(b => blockText(b).text).join("|"), "Save **this**:\n|Then run:|Done");
                 wait(100); // laid out on the next frame
                 check(blocks[1].y >= blocks[0].y + blocks[0].height, true);
@@ -741,6 +742,10 @@ esac
                     ["````md\n```sh\nls\n```\n~~~~\n`````\nb", [["```sh\nls\n```\n~~~~"], "b"]],
                     // In a list, the code and what follows lose the indentation of the fence, and only it.
                     ["1. Run:\n\n    ```sh\n    if a\n      b\n    ```\n\n    Then:\n2. c\n    - d", ["1. Run:\n", ["if a\n  b"], "\nThen:\n\n2. c\n    - d"]],
+                    // Back to a list inside another one.
+                    ["1.  a\n    *   b\n        ```\n        ls\n        ```\n    *   c\n    *   d", ["1.  a\n    *   b", ["ls"], "\n*   c\n*   d"]],
+                    // A fence indented by 4 spaces or more belongs to the code.
+                    ["```py\na\n    ```\n    b\n    ```\nc\n```\nd", [["a\n    ```\n    b\n    ```\nc"], "d"]],
                     // On the line of the bullet.
                     ["- ```sh\n  ls\n  ```\n- b", ["- ", ["ls"], "\n- b"]],
                     // Empty.
