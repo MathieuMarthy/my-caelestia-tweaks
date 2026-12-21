@@ -4,26 +4,16 @@ import QtQuick
 import QtTest
 import Quickshell
 import Quickshell.Io
+import Caelestia.Config
 import Caelestia.Services
 import qs.components
 import qs.components.controls
-import qs.components.filedialog
-import qs.modules.dashboard
+import qs.modules.nexus
+import qs.modules.nexus.pages
 import qs.services
 
-// Runs in the real dashboard, without Hyprland, so the tests set the active window.
+// Runs in the real settings, without Hyprland, so the tests set the active window.
 ShellRoot {
-    ScreenState {
-        id: dashState
-
-        modelData: Quickshell.screens[0]
-        dashboard: true
-    }
-
-    FileDialog {
-        id: dialog
-    }
-
     FileView {
         id: file
 
@@ -33,25 +23,26 @@ ShellRoot {
     }
 
     FloatingWindow {
+        id: win
+
         implicitWidth: 1100
         implicitHeight: 900
 
         Loader {
-            id: dashboard
+            id: settings
 
+            anchors.fill: parent
             active: false
-            sourceComponent: Content {
-                screenState: dashState
-                facePicker: dialog
+            sourceComponent: Nexus {
+                nState.screen: Quickshell.screens[0]
+                nState.isWindow: true
             }
         }
 
         TestCase {
             id: test
 
-            readonly property Content content: dashboard.item as Content
-            readonly property int screenTimeTab: content?.dashboardTabs.findIndex(t => t.iconName === "hourglass_top") ?? 0
-            readonly property bool ready: dashboard.Window.window?.visible ?? false
+            readonly property bool ready: settings.Window.window?.visible ?? false
             readonly property real minute: 60000
 
             function find(item: Item, matches: var): Item {
@@ -65,16 +56,22 @@ ShellRoot {
                 return null;
             }
 
-            function tab(): ScreenTimeTab {
-                return find(dashboard, i => i instanceof ScreenTimeTab) as ScreenTimeTab;
+            function page(): ScreenTimePage {
+                return find(settings, i => i instanceof ScreenTimePage) as ScreenTimePage;
+            }
+
+            // Clicks a page in the list on the left.
+            function openPage(name: string): void {
+                const label = find(settings, i => i instanceof StyledText && i.text === name);
+                mouseClick(label);
             }
 
             function findText(text: string): Item {
-                return find(tab(), i => i.visible && i instanceof StyledText && i.text === text);
+                return find(page(), i => i.visible && i instanceof StyledText && i.text === text);
             }
 
             function button(icon: string): IconButton {
-                return find(tab(), i => i instanceof IconButton && i.icon === icon) as IconButton;
+                return find(page(), i => i instanceof IconButton && i.icon === icon) as IconButton;
             }
 
             function check(actual: var, expected: var): void {
@@ -104,12 +101,13 @@ ShellRoot {
                         failed++;
                         console.error("FAIL", name, error.message, error.stack);
                     }
-                    dashboard.active = false;
+                    settings.active = false;
                 }
                 Qt.exit(failed ? 1 : 0);
             }
 
             function init(): void {
+                settings.anchors.fill = settings.parent;
                 SessionManager.locked = false;
                 ScreenTime.screenOff = false;
                 ScreenTime.window = "";
@@ -119,12 +117,13 @@ ShellRoot {
                 write(ScreenTime.dayKey(new Date()).slice(0, 7), "{}"); // what the previous test saved
             }
 
-            // Opens the tab on Sunday, December 20, 2026.
+            // Opens the page on Sunday, December 20, 2026.
             function open(): void {
-                dashboard.active = true;
-                dashState.dashboardTab = screenTimeTab;
-                tryVerify(() => tab()?.width > 0);
-                tab().today = new Date(2026, 11, 20);
+                settings.active = true;
+                wait(100); // the layout of the list
+                openPage("Screen time");
+                tryVerify(() => page()?.width > 0);
+                page().today = new Date(2026, 11, 20);
                 wait(1000); // opening animations
             }
 
@@ -308,6 +307,32 @@ ShellRoot {
                 write("2026-06", "{}");
             }
 
+            // The names and the contents of the pages are in two lists, only linked by their order.
+            function test_other_pages(): void {
+                settings.active = true;
+                wait(100);
+                for (const [name, type] of [["Audio", AudioPage], ["Panels", PanelsPage]]) {
+                    openPage(name);
+                    tryVerify(() => find(settings, i => i instanceof type));
+                }
+                check(PageCompRegistry.pageComps.length, PageRegistry.pages.length);
+            }
+
+            // At the smallest size of the window, all the apps can be reached.
+            function test_small_window(): void {
+                for (let i = 1; i <= 6; i++)
+                    add(`app${i}`, i * 10, 2026, 12, 20);
+                settings.anchors.fill = undefined;
+                settings.width = win.contentItem.Tokens.sizes.nexus.minWidth;
+                settings.height = win.contentItem.Tokens.sizes.nexus.minHeight;
+                open();
+                const flickable = page().flickable;
+                const last = findText("app1");
+                check(last.mapToItem(flickable, 0, 0).y > flickable.height, true);
+                flickable.contentY = flickable.contentHeight + flickable.bottomMargin - flickable.height;
+                check(last.mapToItem(flickable, 0, last.height).y < flickable.height, true);
+            }
+
             function test_empty(): void {
                 open();
                 checkTexts("0m", "Today so far", "This week", "No activity", "Dec 14 – Dec 20");
@@ -326,14 +351,14 @@ ShellRoot {
                 checkTexts("30m", "Today so far", "Average 3h 32m a day", "Today", "<1m");
                 clickDay("Fri");
                 checkTexts("5h 05m", "Friday, December 18 • 1h 32m above average", "Friday", "4h 05m", "1h 00m");
-                check(tab().apps.map(a => a.name), ["code", "firefox"]);
+                check(page().apps.map(a => a.name), ["code", "firefox"]);
                 clickDay("Thu");
                 checkTexts("2h 00m", "Thursday, December 17 • 1h 32m below average");
             }
 
             function test_future_days(): void {
                 open();
-                tab().today = new Date(2026, 11, 16);
+                page().today = new Date(2026, 11, 16);
                 wait(100);
                 clickDay("Fri");
                 checkTexts("Today so far");
@@ -359,9 +384,9 @@ ShellRoot {
                 checkTexts("This week", "Monday, December 14");
                 check(button("chevron_right").disabled, true);
                 // Not further than today
-                tab().today = new Date(2026, 11, 15);
+                page().today = new Date(2026, 11, 15);
                 clickDay("Tue");
-                tab().selected = new Date(2026, 11, 10);
+                page().selected = new Date(2026, 11, 10);
                 mouseClick(button("chevron_right"));
                 checkTexts("Today so far");
             }
@@ -375,8 +400,8 @@ ShellRoot {
                 add("app7", 70, 2026, 12, 20);
                 checkTexts("app7", "app3", "Other");
                 check(!!findText("app2"), false);
-                check(tab().apps[5].time, 30 * minute);
-                check(tab().format(tab().selectedTime), "4h 40m");
+                check(page().apps[5].time, 30 * minute);
+                check(page().format(page().selectedTime), "4h 40m");
             }
 
             function test_scale(): void {
@@ -384,7 +409,7 @@ ShellRoot {
                 const scale = minutes => {
                     ScreenTime.monthKeys = [];
                     add("firefox", minutes, 2026, 12, 20);
-                    return [tab().steps, tab().step / minute];
+                    return [page().steps, page().step / minute];
                 };
                 check([0.1, 15, 16, 60, 61, 245, 481, 1440].map(scale), [[1, 15], [1, 15], [2, 15], [4, 15], [2, 60], [3, 120], [3, 180], [4, 360]]);
             }
@@ -394,13 +419,13 @@ ShellRoot {
                 open();
                 clickDay("Fri");
                 checkTexts("1h 00m");
-                dashState.dashboardTab = 0;
-                tryVerify(() => !tab());
+                openPage("Audio");
+                tryVerify(() => !page());
                 open();
                 checkTexts("Today so far");
             }
 
-            // The time since the last minute is counted when the tab opens.
+            // The time since the last minute is counted when the page opens.
             function test_up_to_date_when_opened(): void {
                 ScreenTime.window = "firefox";
                 ScreenTime.since -= minute;

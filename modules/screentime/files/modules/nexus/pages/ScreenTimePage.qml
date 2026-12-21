@@ -10,8 +10,9 @@ import Caelestia.I18n
 import qs.components
 import qs.components.controls
 import qs.services
+import qs.modules.nexus.common
 
-Item {
+PageBase {
     id: root
 
     property date today: addDays(Time.date, 0) // At midnight, to only change once a day
@@ -84,12 +85,13 @@ Item {
         selected = date > today ? today : date;
     }
 
-    implicitWidth: 840
-    implicitHeight: 420
+    title: Tr.tr("Screen time")
     Component.onCompleted: ScreenTime.update()
 
     ColumnLayout {
-        anchors.fill: parent
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        width: root.cappedWidth
         spacing: Tokens.spacing.medium
 
         StyledText {
@@ -108,8 +110,9 @@ Item {
             Layout.rightMargin: Tokens.padding.large
             spacing: Tokens.spacing.small
 
-            Column {
+            ColumnLayout {
                 Layout.fillWidth: true
+                spacing: 0
 
                 StyledText {
                     text: root.format(root.selectedTime)
@@ -117,6 +120,7 @@ Item {
                 }
 
                 StyledText {
+                    Layout.fillWidth: true
                     text: {
                         if (root.selectedKey === root.todayKey)
                             return Tr.tr("Today so far");
@@ -128,6 +132,7 @@ Item {
                         return `${date} • ${text.arg(root.format(Math.abs(difference)))}`;
                     }
                     color: Colours.palette.m3onSurfaceVariant
+                    wrapMode: Text.Wrap
                 }
             }
 
@@ -153,204 +158,192 @@ Item {
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: Tokens.spacing.medium
+        Card {
+            title: root.weeksAgo === 0 ? Tr.tr("This week") : root.weeksAgo === 1 ? Tr.tr("Last week") : Tr.tr("%1 weeks ago").arg(root.weeksAgo)
+            subtitle: root.fullDays.length ? Tr.tr("Average %1 a day").arg(root.format(root.average)) : ""
 
-            Card {
-                title: root.weeksAgo === 0 ? Tr.tr("This week") : root.weeksAgo === 1 ? Tr.tr("Last week") : Tr.tr("%1 weeks ago").arg(root.weeksAgo)
-                subtitle: root.fullDays.length ? Tr.tr("Average %1 a day").arg(root.format(root.average)) : ""
+            Item {
+                id: chart
 
-                Item {
-                    id: chart
+                property int hovered: -1
+                readonly property real plotTop: labelMetrics.height + Tokens.spacing.small
+                readonly property real plotHeight: height - plotTop - labelMetrics.height - Tokens.spacing.small
+                readonly property real axisWidth: axisMetrics.width + Tokens.spacing.small
 
-                    property int hovered: -1
-                    readonly property real plotTop: labelMetrics.height + Tokens.spacing.small
-                    readonly property real plotHeight: height - plotTop - labelMetrics.height - Tokens.spacing.small
-                    readonly property real axisWidth: axisMetrics.width + Tokens.spacing.small
+                function heightOf(time: real): real {
+                    return time / (root.step * root.steps) * plotHeight;
+                }
 
-                    function heightOf(time: real): real {
-                        return time / (root.step * root.steps) * plotHeight;
-                    }
+                Layout.fillWidth: true
+                implicitHeight: 260
 
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
+                FontMetrics {
+                    id: labelMetrics
 
-                    FontMetrics {
-                        id: labelMetrics
+                    font: Tokens.font.body.builders.small.weight(Font.DemiBold).build()
+                }
 
-                        font: Tokens.font.body.builders.small.weight(Font.DemiBold).build()
-                    }
+                TextMetrics {
+                    id: axisMetrics
 
-                    TextMetrics {
-                        id: axisMetrics
+                    font: Tokens.font.body.small
+                    text: "00m"
+                }
 
-                        font: Tokens.font.body.small
-                        text: "00m"
-                    }
+                Repeater {
+                    model: root.steps + 1
 
-                    Repeater {
-                        model: root.steps + 1
+                    Item {
+                        id: line
 
-                        Item {
-                            id: line
+                        required property int index
+                        readonly property real time: index * root.step
 
-                            required property int index
-                            readonly property real time: index * root.step
+                        y: chart.plotTop + chart.plotHeight - chart.heightOf(time)
+                        width: chart.width
 
-                            y: chart.plotTop + chart.plotHeight - chart.heightOf(time)
-                            width: chart.width
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: !line.index ? "0" : line.time % 3600000 ? root.format(line.time) : Tr.trCtx("%1h", "hours").arg(line.time / 3600000)
+                            color: Colours.palette.m3onSurfaceVariant
+                        }
 
-                            StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: !line.index ? "0" : line.time % 3600000 ? root.format(line.time) : Tr.trCtx("%1h", "hours").arg(line.time / 3600000)
-                                color: Colours.palette.m3onSurfaceVariant
-                            }
-
-                            StyledRect {
-                                x: chart.axisWidth
-                                width: parent.width - x
-                                height: 1
-                                color: Colours.palette.m3outlineVariant
-                                opacity: 0.5
-                            }
+                        StyledRect {
+                            x: chart.axisWidth
+                            width: parent.width - x
+                            height: 1
+                            color: Colours.palette.m3outlineVariant
+                            opacity: 0.5
                         }
                     }
+                }
 
-                    Row {
-                        x: chart.axisWidth
-                        width: parent.width - x
-                        height: parent.height
+                Row {
+                    x: chart.axisWidth
+                    width: parent.width - x
+                    height: parent.height
 
-                        Repeater {
-                            model: 7
-
-                            Item {
-                                id: column
-
-                                required property int index
-                                readonly property var day: root.days[index]
-                                readonly property bool isSelected: day.key === root.selectedKey
-
-                                width: parent.width / 7
-                                height: parent.height
-
-                                StateLayer {
-                                    radius: Tokens.rounding.small
-                                    disabled: column.day.key > root.todayKey
-                                    onClicked: root.selected = column.day.date
-                                    onContainsMouseChanged: {
-                                        if (containsMouse)
-                                            chart.hovered = column.index;
-                                        else if (chart.hovered === column.index)
-                                            chart.hovered = -1;
-                                    }
-                                }
-
-                                StyledRect {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    y: chart.plotTop + chart.plotHeight - height
-                                    width: 24
-                                    height: chart.heightOf(column.day.time)
-                                    topLeftRadius: Math.min(height, 6)
-                                    topRightRadius: topLeftRadius
-                                    color: Qt.alpha(Colours.palette.m3primary, column.isSelected ? 1 : 0.45)
-
-                                    Behavior on height {
-                                        Anim {}
-                                    }
-                                }
-
-                                StyledText {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    anchors.bottom: parent.bottom
-                                    text: Tr.formatDateTime(column.day.date, "ddd")
-                                    color: column.isSelected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
-                                    font: column.isSelected ? labelMetrics.font : Tokens.font.body.small
-                                }
-                            }
-                        }
-                    }
-
-                    Shape {
-                        x: chart.axisWidth
-                        y: chart.plotTop + chart.plotHeight - chart.heightOf(root.average)
-                        visible: root.fullDays.length > 1
-
-                        ShapePath {
-                            strokeWidth: 1.5
-                            strokeColor: Colours.palette.m3tertiary
-                            strokeStyle: ShapePath.DashLine
-                            dashPattern: [3, 2]
-
-                            PathLine {
-                                x: chart.width - chart.axisWidth
-                                y: 0
-                            }
-                        }
-                    }
-
-                    // Above the average, which would cross them out
                     Repeater {
                         model: 7
 
-                        StyledRect {
-                            id: label
+                        Item {
+                            id: column
 
                             required property int index
                             readonly property var day: root.days[index]
+                            readonly property bool isSelected: day.key === root.selectedKey
 
-                            x: chart.axisWidth + (index + 0.5) * (chart.width - chart.axisWidth) / 7 - width / 2
-                            y: chart.plotTop + chart.plotHeight - chart.heightOf(day.time) - height - 2
-                            implicitWidth: time.implicitWidth + Tokens.padding.extraSmall * 2
-                            implicitHeight: time.implicitHeight
-                            visible: day.time > 0 && (day.key === root.selectedKey || chart.hovered === index)
-                            radius: Tokens.rounding.extraSmall
-                            color: Colours.palette.m3surfaceContainer
+                            // Not from the parent, which is already null when the settings close the page
+                            width: (chart.width - chart.axisWidth) / 7
+                            height: chart.height
+
+                            StateLayer {
+                                radius: Tokens.rounding.small
+                                disabled: column.day.key > root.todayKey
+                                onClicked: root.selected = column.day.date
+                                onContainsMouseChanged: {
+                                    if (containsMouse)
+                                        chart.hovered = column.index;
+                                    else if (chart.hovered === column.index)
+                                        chart.hovered = -1;
+                                }
+                            }
+
+                            StyledRect {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: chart.plotTop + chart.plotHeight - height
+                                width: 24
+                                height: chart.heightOf(column.day.time)
+                                topLeftRadius: Math.min(height, 6)
+                                topRightRadius: topLeftRadius
+                                color: Qt.alpha(Colours.palette.m3primary, column.isSelected ? 1 : 0.45)
+
+                                Behavior on height {
+                                    Anim {}
+                                }
+                            }
 
                             StyledText {
-                                id: time
-
-                                anchors.centerIn: parent
-                                text: root.format(label.day.time)
-                                font: labelMetrics.font
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.bottom: parent.bottom
+                                text: Tr.formatDateTime(column.day.date, "ddd")
+                                color: column.isSelected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                                font: column.isSelected ? labelMetrics.font : Tokens.font.body.small
                             }
+                        }
+                    }
+                }
+
+                Shape {
+                    x: chart.axisWidth
+                    y: chart.plotTop + chart.plotHeight - chart.heightOf(root.average)
+                    visible: root.fullDays.length > 1
+
+                    ShapePath {
+                        strokeWidth: 1.5
+                        strokeColor: Colours.palette.m3tertiary
+                        strokeStyle: ShapePath.DashLine
+                        dashPattern: [3, 2]
+
+                        PathLine {
+                            x: chart.width - chart.axisWidth
+                            y: 0
+                        }
+                    }
+                }
+
+                // Above the average, which would cross them out
+                Repeater {
+                    model: 7
+
+                    StyledRect {
+                        id: label
+
+                        required property int index
+                        readonly property var day: root.days[index]
+
+                        x: chart.axisWidth + (index + 0.5) * (chart.width - chart.axisWidth) / 7 - width / 2
+                        y: chart.plotTop + chart.plotHeight - chart.heightOf(day.time) - height - 2
+                        implicitWidth: time.implicitWidth + Tokens.padding.extraSmall * 2
+                        implicitHeight: time.implicitHeight
+                        visible: day.time > 0 && (day.key === root.selectedKey || chart.hovered === index)
+                        radius: Tokens.rounding.extraSmall
+                        color: Colours.palette.m3surfaceContainer
+
+                        StyledText {
+                            id: time
+
+                            anchors.centerIn: parent
+                            text: root.format(label.day.time)
+                            font: labelMetrics.font
                         }
                     }
                 }
             }
+        }
 
-            Card {
-                title: Tr.tr("Apps")
-                subtitle: root.selectedKey === root.todayKey ? Tr.tr("Today") : Tr.formatDateTime(root.selected, "dddd")
+        Card {
+            title: Tr.tr("Apps")
+            subtitle: root.selectedKey === root.todayKey ? Tr.tr("Today") : Tr.formatDateTime(root.selected, "dddd")
 
-                // A fixed number of rows, or they would be created again each time the list changes
-                Repeater {
-                    model: root.maxApps
+            // A fixed number of rows, or they would be created again each time the list changes
+            Repeater {
+                model: root.maxApps
 
-                    AppRow {}
-                }
+                AppRow {}
+            }
 
-                StyledText {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    visible: !root.apps.length
-                    text: Tr.tr("No activity")
-                    color: Colours.palette.m3outline
-                }
-
-                Item {
-                    Layout.fillHeight: true
-                    visible: root.apps.length > 0
-                }
+            StyledText {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                visible: !root.apps.length
+                text: Tr.tr("No activity")
+                color: Colours.palette.m3outline
             }
         }
     }
 
-    component Card: StyledRect {
+    component Card: ConnectedRect {
         id: card
 
         property string title
@@ -358,10 +351,9 @@ Item {
         default property alias content: cardLayout.data
 
         Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.preferredWidth: 1 // Same width for both cards
-        radius: Tokens.rounding.large
-        color: Colours.tPalette.m3surfaceContainer
+        implicitHeight: cardLayout.implicitHeight + Tokens.padding.large * 2
+        first: true
+        last: true
 
         ColumnLayout {
             id: cardLayout

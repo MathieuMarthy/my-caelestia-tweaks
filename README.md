@@ -104,7 +104,7 @@ The tab saves within a second of each change, unencrypted, in `~/.local/share/ca
 
 ### screentime
 
-Adds a Screen time tab to the dashboard: the time spent each day of the week, and the apps used on the selected day.
+Adds a Screen time page to caelestia's settings: the time spent each day of the week, and the apps used on the selected day.
 
 Only the active window counts, not the apps in the background, and nothing counts while the session is locked, the computer is asleep or the screen is off, to within a minute for the screen. The time keeps running when you leave the computer unlocked, so watching a video counts. A program in a terminal counts as the terminal, and a website as the browser. The average leaves out today and the days without the computer.
 
