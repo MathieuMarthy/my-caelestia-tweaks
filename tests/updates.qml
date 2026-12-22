@@ -409,6 +409,30 @@ ShellRoot {
                 check(shows("Just now"), true);
             }
 
+            function test_count(): void {
+                const count = find(icon(), i => i.objectName === "count") as StyledRect;
+                const text = find(count, i => i instanceof StyledText) as StyledText;
+                check(count.visible, true);
+                check(text.text, "5");
+                check(count.color, glyph().color);
+                newBios(); // it has the dot
+                check(text.text, "5");
+                const packages = n => Array.from({
+                        length: n
+                    }, (_, i) => `p${i} 1 -> 2`).join("\n");
+                reply("Pacman", packages(96)); // with the 3 others
+                refresh();
+                check(text.text, "99");
+                reply("Pacman", packages(97));
+                refresh();
+                check(text.text, "99+");
+                for (const name of ["Pacman", "Caelestia", "Flatpak"])
+                    reply(name, "");
+                refresh();
+                check(Updates.shown, true); // for the BIOS
+                check(count.visible, false);
+            }
+
             function test_bios(): void {
                 const dot = find(icon(), i => i.objectName === "dot");
                 check(dot.visible, false);

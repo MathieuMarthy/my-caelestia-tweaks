@@ -112,7 +112,7 @@ The history starts when the module is installed, and is kept without limit, at a
 
 ### updates
 
-Adds an icon to the status icons of the bar when there are updates: packages, AUR, caelestia dots, Flatpak and firmware. Hover it for the number of updates of each source and a button that installs them all. The details list each update, with a button that installs only those of the selected source. Firmware, such as the BIOS, has its own button there, and a dot on the icon.
+Adds an icon to the status icons of the bar when there are updates: packages, AUR, caelestia dots, Flatpak and firmware. A badge on it shows the number of updates, without those of firmware. Hover it for the number of updates of each source and a button that installs them all. The details list each update, with a button that installs only those of the selected source. Firmware, such as the BIOS, has its own button there, and a dot on the icon.
 
 The commands run in a terminal hidden in the `updates` special workspace of Hyprland, with the progress in the panel. The shell asks for the password of `sudo` in a window. When a command asks a question, such as whether to review an AUR package, or when one fails, the icon turns red and a notification offers to show the terminal. A question is recognised by the end of its line, so if nothing moves for long, show the terminal from the panel. Only the confirmation to install, which you gave by clicking, is answered for you, unless a Flatpak application wants new permissions. At the end, a notification lists the configuration files to review (`.pacnew`). A terminal that opens all its windows in one process, such as `kitty --single-instance`, may not stay hidden.
 
