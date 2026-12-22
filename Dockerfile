@@ -4,7 +4,7 @@ FROM archlinux:latest
 RUN pacman -Syu --noconfirm --needed base-devel git cmake ninja \
         qt6-declarative qt6-multimedia qt6-shadertools \
         aubio fftw iniparser libpipewire libqalculate lm_sensors \
-        bats diffutils shellcheck shfmt mesa xorg-server-xvfb xorg-xauth \
+        bats diffutils shellcheck shfmt mesa xorg-server-xvfb xorg-xauth ffmpeg \
     && pacman -Scc --noconfirm
 
 # These are only in the AUR, and makepkg refuses to run as root.
