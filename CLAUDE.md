@@ -9,6 +9,7 @@ Personal UI modules for the caelestia shell (QML, run by Quickshell), managed by
 - **Every module has automated tests** in `tests/<module>.qml`, written with the module and not after it. They run in the real caelestia, not on fake components. Cover each behaviour the user sees, how it interacts with the rest of the shell, and each bug fixed.
 - **Everything is reviewed by a code review subagent before it is merged**: a full review for the modules and `tweaks`, a light one for the rest (see "Code review").
 - **Commits and PR titles follow [Conventional Commits](https://www.conventionalcommits.org/):** `type(scope): description`, in the imperative and starting in lowercase. The scope is the module name, as in `feat(notes): add pins`. Leave it out for the rest of the repo, as in `docs: explain the pacman hook`.
+- **Keep the demo GIFs up to date.** Each module has a demo in `docs/<module>.gif`, shown in the README. Every new module, and every change to what a module shows, records its demo again in the same branch.
 - **Merge into `main` or push only when the user asks for it.**
 - Never edit `/etc/xdg/quickshell/caelestia` (owned by the package) or `~/.config/quickshell/caelestia` (generated, overwritten on each rebuild).
 - Modules stay independent: a module must never need another one, and each must install and uninstall on its own.
@@ -39,8 +40,9 @@ Reuse caelestia's own components, services and config instead of rewriting them.
    The diff must show only the intended changes and the `.caelestia-tweaks` marker.
 4. **Commit** on the branch, so the review covers a fixed state.
 5. **Review** with a subagent (see below), fix, test again and commit the fixes.
-6. **Test for real:** `./tweaks install my-module` restarts the user's shell, so ask first. `install` adds to the modules already enabled: to test alone, note `./tweaks status`, run `./tweaks remove`, install only the new module, then install the others again. Check `caelestia shell -l` for QML errors and let the user confirm the result on screen. Check that `./tweaks remove my-module` works too. Modules come from the checked-out branch, so remove an unmerged module before switching back to `main`.
-7. **Merge** into `main` when the user agrees, then delete the branch. Update the tested caelestia version in the README if it changed.
+6. **Record the demo** in `docs/<module>.gif` if the module is new or looks different. Film the real module in the container of `./dev`, with fake data, never the user's screen: a copy of `tests/<module>.qml` with a fake cursor, recorded with `xvfb-run` and `ffmpeg -f x11grab`, then turned into a GIF of 15 fps. Keep the style of the other GIFs: same plum background, at most 932 pixels wide, 10 to 20 seconds. Add it to the README table if it is new, and commit it.
+7. **Test for real:** `./tweaks install my-module` restarts the user's shell, so ask first. `install` adds to the modules already enabled: to test alone, note `./tweaks status`, run `./tweaks remove`, install only the new module, then install the others again. Check `caelestia shell -l` for QML errors and let the user confirm the result on screen. Check that `./tweaks remove my-module` works too. Modules come from the checked-out branch, so remove an unmerged module before switching back to `main`.
+8. **Merge** into `main` when the user agrees, then delete the branch. Update the tested caelestia version in the README if it changed.
 
 ## Code review
 
