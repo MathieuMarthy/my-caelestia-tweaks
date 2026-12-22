@@ -417,9 +417,13 @@ ShellRoot {
                 check(count.color, glyph().color);
                 newBios(); // it has the dot
                 check(text.text, "5");
-                reply("Pacman", Array.from({
-                    length: 100
-                }, (_, i) => `p${i} 1 -> 2`).join("\n"));
+                const packages = n => Array.from({
+                        length: n
+                    }, (_, i) => `p${i} 1 -> 2`).join("\n");
+                reply("Pacman", packages(96)); // with the 3 others
+                refresh();
+                check(text.text, "99");
+                reply("Pacman", packages(97));
                 refresh();
                 check(text.text, "99+");
                 for (const name of ["Pacman", "Caelestia", "Flatpak"])

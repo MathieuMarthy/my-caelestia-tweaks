@@ -65,10 +65,10 @@ Item {
             objectName: "count"
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: -Tokens.padding.small
+            anchors.margins: -Tokens.padding.extraSmall // stays in the gap with the next entry
             visible: Updates.count > 0
-            implicitWidth: Math.max(implicitHeight, countText.implicitWidth + Tokens.padding.small)
-            implicitHeight: countText.implicitHeight
+            implicitWidth: Math.max(implicitHeight, countText.implicitWidth + Tokens.padding.extraSmall)
+            implicitHeight: countText.contentHeight // without the line spacing
             radius: Tokens.rounding.full
             color: icon.color
 
@@ -77,7 +77,7 @@ Item {
 
                 anchors.centerIn: parent
                 text: Updates.count > 99 ? "99+" : Updates.count
-                font: Tokens.font.label.builders.small.weight(Font.Bold).build()
+                font: Tokens.font.label.builders.small.size(8).weight(Font.Bold).build() // covers less of the icon
                 color: Colours.palette.m3surfaceContainer
             }
         }
