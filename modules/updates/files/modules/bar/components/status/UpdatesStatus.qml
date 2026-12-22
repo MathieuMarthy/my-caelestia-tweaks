@@ -59,5 +59,27 @@ Item {
             radius: Tokens.rounding.full
             color: Colours.palette.m3tertiary
         }
+
+        // The updates of "Update all", without those of the dot.
+        StyledRect {
+            objectName: "count"
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: -Tokens.padding.small
+            visible: Updates.count > 0
+            implicitWidth: Math.max(implicitHeight, countText.implicitWidth + Tokens.padding.small)
+            implicitHeight: countText.implicitHeight
+            radius: Tokens.rounding.full
+            color: icon.color
+
+            StyledText {
+                id: countText
+
+                anchors.centerIn: parent
+                text: Updates.count > 99 ? "99+" : Updates.count
+                font: Tokens.font.label.builders.small.weight(Font.Bold).build()
+                color: Colours.palette.m3surfaceContainer
+            }
+        }
     }
 }
