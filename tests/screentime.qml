@@ -392,16 +392,27 @@ ShellRoot {
             }
 
             function test_other_apps(): void {
-                for (let i = 1; i <= 6; i++)
+                for (let i = 1; i <= 20; i++)
                     add(`app${i}`, i * 10, 2026, 12, 20);
                 open();
-                checkTexts("app6", "app1");
+                checkTexts("app20", "app1");
                 check(!!findText("Other"), false);
-                add("app7", 70, 2026, 12, 20);
-                checkTexts("app7", "app3", "Other");
+                add("app21", 210, 2026, 12, 20);
+                checkTexts("app21", "app3", "Other");
                 check(!!findText("app2"), false);
-                check(page().apps[5].time, 30 * minute);
-                check(page().format(page().selectedTime), "4h 40m");
+                check(page().apps[19].time, 30 * minute);
+                check(page().format(page().selectedTime), "38h 30m");
+            }
+
+            // Steam names the window of a game after its id, and its shortcut after the game.
+            function test_steam_games(): void {
+                file.path = `${Quickshell.env("HOME")}/.local/share/applications/Some Game.desktop`;
+                file.setText("[Desktop Entry]\nType=Application\nName=Some Game\nExec=steam steam://rungameid/42\nIcon=steam_icon_42\n");
+                tryVerify(() => DesktopEntries.applications.values.some(e => e.icon === "steam_icon_42"), 10000);
+                add("steam_app_42", 60, 2026, 12, 20);
+                add("steam_app_7", 30, 2026, 12, 20); // without a shortcut
+                open();
+                checkTexts("Some Game", "steam_app_7");
             }
 
             function test_scale(): void {
