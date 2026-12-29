@@ -6,6 +6,7 @@ import QtQuick.Templates
 import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import qs.components
 import qs.components.containers
 import qs.components.controls
@@ -89,7 +90,7 @@ Item {
             Layout.rightMargin: Tokens.padding.large
             visible: text
             text: Notes.error
-            color: Colours.palette.m3error
+            color: Colours.palette.error
             wrapMode: Text.Wrap
         }
 
@@ -149,7 +150,7 @@ Item {
 
                             layer.enabled: true
                             layer.effect: Colouriser {
-                                colorizationColor: Colours.palette.m3outlineVariant
+                                colorizationColor: Colours.palette.outlineVariant
                                 brightness: 1
                             }
                         }
@@ -157,7 +158,7 @@ Item {
                         StyledText {
                             Layout.alignment: Qt.AlignHCenter
                             text: Tr.tr("No notes yet")
-                            color: Colours.palette.m3outline
+                            color: Colours.palette.outline
                         }
                     }
                 }
@@ -167,7 +168,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 radius: Tokens.rounding.large
-                color: Colours.tPalette.m3surfaceContainer
+                color: Colours.tPalette.surfaceContainer
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -199,7 +200,7 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: Notes.loaded && !title.text && !title.preeditText
                                 text: Tr.tr("Title")
-                                color: Colours.palette.m3onSurfaceVariant
+                                color: Colours.palette.onSurfaceVariant
                                 font: title.font
                             }
                         }
@@ -232,8 +233,8 @@ Item {
                             text: Notes.currentText
                             textFormat: TextEdit.PlainText
                             wrapMode: TextEdit.Wrap
-                            color: Colours.palette.m3onSurface
-                            selectionColor: Qt.alpha(Colours.palette.m3primary, 0.4)
+                            color: Colours.palette.onSurface
+                            selectionColor: Qt.alpha(Colours.palette.primary, 0.4)
                             selectedTextColor: color
                             font: Tokens.font.body.small
                             renderType: TextEdit.NativeRendering
@@ -260,7 +261,7 @@ Item {
                             StyledText {
                                 visible: Notes.loaded && !editor.text && !editor.preeditText
                                 text: Tr.tr("Write a note...")
-                                color: Colours.palette.m3onSurfaceVariant
+                                color: Colours.palette.onSurfaceVariant
                             }
 
                             // Only takes clicks on boxes, so checking one doesn't start editing.
@@ -303,7 +304,7 @@ Item {
         width: ListView.view.width
         implicitHeight: rowLayout.implicitHeight + Tokens.padding.extraSmall * 2
         radius: Tokens.rounding.medium
-        color: index === Notes.currentIndex ? Colours.palette.m3secondaryContainer : "transparent"
+        color: index === Notes.currentIndex ? Colours.palette.secondaryContainer : "transparent"
 
         StateLayer {
             onClicked: {
@@ -328,7 +329,7 @@ Item {
             StyledText {
                 Layout.fillWidth: true
                 text: row.confirming ? Tr.tr("Delete?") : (row.title.trim() || row.content.trim()).split("\n")[0] || Tr.tr("Empty note")
-                color: row.confirming ? Colours.palette.m3error : Colours.palette.m3onSurface
+                color: row.confirming ? Colours.palette.error : Colours.palette.onSurface
                 elide: Text.ElideRight
             }
 
@@ -345,7 +346,7 @@ Item {
                 visible: row.confirming
                 type: IconButton.Text
                 icon: "check"
-                inactiveOnColour: Colours.palette.m3error
+                inactiveOnColour: Colours.palette.error
                 onClicked: Notes.remove(row.index)
             }
 
