@@ -40,7 +40,7 @@ Small vibe-codded modules for [caelestia shell](https://github.com/caelestia-dot
 
 ## Install
 
-You need `git` and caelestia installed from the package.
+You need `git` and caelestia installed from the package. Tested with caelestia-shell 2.7.0 and caelestia-cli 2.0.0.
 
 ```sh
 git clone https://github.com/MathieuMarthy/my-caelestia-tweaks
