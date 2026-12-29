@@ -7,6 +7,7 @@ import Quickshell
 import Quickshell.Widgets
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -100,7 +101,7 @@ PageBase {
             Layout.rightMargin: Tokens.padding.large
             visible: text
             text: ScreenTime.error
-            color: Colours.palette.m3error
+            color: Colours.palette.error
             wrapMode: Text.Wrap
         }
 
@@ -131,7 +132,7 @@ PageBase {
                         const text = difference > 0 ? Tr.tr("%1 above average") : Tr.tr("%1 below average");
                         return `${date} • ${text.arg(root.format(Math.abs(difference)))}`;
                     }
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                     wrapMode: Text.Wrap
                 }
             }
@@ -205,14 +206,14 @@ PageBase {
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
                             text: !line.index ? "0" : line.time % 3600000 ? root.format(line.time) : Tr.trCtx("%1h", "hours").arg(line.time / 3600000)
-                            color: Colours.palette.m3onSurfaceVariant
+                            color: Colours.palette.onSurfaceVariant
                         }
 
                         StyledRect {
                             x: chart.axisWidth
                             width: parent.width - x
                             height: 1
-                            color: Colours.palette.m3outlineVariant
+                            color: Colours.palette.outlineVariant
                             opacity: 0.5
                         }
                     }
@@ -256,7 +257,7 @@ PageBase {
                                 height: chart.heightOf(column.day.time)
                                 topLeftRadius: Math.min(height, 6)
                                 topRightRadius: topLeftRadius
-                                color: Qt.alpha(Colours.palette.m3primary, column.isSelected ? 1 : 0.45)
+                                color: Qt.alpha(Colours.palette.primary, column.isSelected ? 1 : 0.45)
 
                                 Behavior on height {
                                     Anim {}
@@ -267,7 +268,7 @@ PageBase {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.bottom: parent.bottom
                                 text: Tr.formatDateTime(column.day.date, "ddd")
-                                color: column.isSelected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                                color: column.isSelected ? Colours.palette.primary : Colours.palette.onSurfaceVariant
                                 font: column.isSelected ? labelMetrics.font : Tokens.font.body.small
                             }
                         }
@@ -281,7 +282,7 @@ PageBase {
 
                     ShapePath {
                         strokeWidth: 1.5
-                        strokeColor: Colours.palette.m3tertiary
+                        strokeColor: Colours.palette.tertiary
                         strokeStyle: ShapePath.DashLine
                         dashPattern: [3, 2]
 
@@ -308,7 +309,7 @@ PageBase {
                         implicitHeight: time.implicitHeight
                         visible: day.time > 0 && (day.key === root.selectedKey || chart.hovered === index)
                         radius: Tokens.rounding.extraSmall
-                        color: Colours.palette.m3surfaceContainer
+                        color: Colours.palette.surfaceContainer
 
                         StyledText {
                             id: time
@@ -338,7 +339,7 @@ PageBase {
                 horizontalAlignment: Text.AlignHCenter
                 visible: !root.apps.length
                 text: Tr.tr("No activity")
-                color: Colours.palette.m3outline
+                color: Colours.palette.outline
             }
         }
     }
@@ -374,7 +375,7 @@ PageBase {
 
                 StyledText {
                     text: card.subtitle
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                 }
             }
         }
@@ -417,7 +418,7 @@ PageBase {
                 anchors.centerIn: parent
                 visible: !row.iconPath
                 text: row.app?.name ? "select_window" : "apps"
-                color: Colours.palette.m3secondary
+                color: Colours.palette.secondary
                 fontStyle: Tokens.font.icon.large
             }
         }
@@ -438,7 +439,7 @@ PageBase {
 
                 StyledText {
                     text: root.format(row.app?.time ?? 0)
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                 }
             }
 
@@ -446,13 +447,13 @@ PageBase {
                 Layout.fillWidth: true
                 implicitHeight: 5
                 radius: Tokens.rounding.full
-                color: Colours.palette.m3surfaceContainerHighest
+                color: Colours.palette.surfaceContainerHighest
 
                 StyledRect {
                     width: parent.width * (row.app?.time ?? 0) / Math.max(1, ...root.apps.map(a => a.time))
                     height: parent.height
                     radius: parent.radius
-                    color: Colours.palette.m3primary
+                    color: Colours.palette.primary
 
                     Behavior on width {
                         Anim {}

@@ -1,8 +1,10 @@
 diff --git a/modules/nexus/PageCompRegistry.qml b/modules/nexus/PageCompRegistry.qml
-index 6377b1b..b7ae1e4 100644
+index f20691c..8afdd46 100644
 --- a/modules/nexus/PageCompRegistry.qml
 +++ b/modules/nexus/PageCompRegistry.qml
-@@ -96,2 +96,10 @@ QtObject {
+@@ -94,6 +94,14 @@ QtObject {
+         },
+ 
          // System
 +        Component {
 +            // Screen time
@@ -13,11 +15,15 @@ index 6377b1b..b7ae1e4 100644
 +            }
 +        },
          Component {
+             PlaceholderComp {}
+         },
 diff --git a/modules/nexus/PageRegistry.qml b/modules/nexus/PageRegistry.qml
 index 90de4fb..94e1758 100644
 --- a/modules/nexus/PageRegistry.qml
 +++ b/modules/nexus/PageRegistry.qml
-@@ -46,2 +46,8 @@ QtObject {
+@@ -44,6 +44,12 @@ QtObject {
+         },
+ 
          // System
 +        {
 +            label: Tr.tr("Screen time"),
@@ -26,11 +32,17 @@ index 90de4fb..94e1758 100644
 +            category: "system"
 +        },
          {
+             label: Tr.tr("Updates"),
+             icon: "update",
 diff --git a/shell.qml b/shell.qml
-index b224a30..f0a8d62 100644
+index 4714d59..bf0d926 100644
 --- a/shell.qml
 +++ b/shell.qml
-@@ -26,2 +26,3 @@ ShellRoot {
+@@ -24,6 +24,7 @@ ShellRoot {
+         Players;
          Brightness;
+         LibConfig;
 +        ScreenTime;
          Weather.reload();
+ 
+         if (GlobalConfig.utilities.vpn.enabled)
