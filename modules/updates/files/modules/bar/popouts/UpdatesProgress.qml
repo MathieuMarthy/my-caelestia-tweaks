@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -11,11 +12,11 @@ StyledRect {
     id: root
 
     readonly property var run: Updates.run
-    readonly property color onColour: Updates.failed ? Colours.palette.m3onErrorContainer : Colours.palette.m3onSecondaryContainer
+    readonly property color onColour: Updates.failed ? Colours.palette.onErrorContainer : Colours.palette.onSecondaryContainer
 
     visible: Updates.updating || Updates.failed
     implicitHeight: layout.implicitHeight + Tokens.padding.medium * 2
-    color: Updates.failed ? Colours.palette.m3errorContainer : Colours.palette.m3secondaryContainer
+    color: Updates.failed ? Colours.palette.errorContainer : Colours.palette.secondaryContainer
     radius: Tokens.rounding.large
 
     ColumnLayout {

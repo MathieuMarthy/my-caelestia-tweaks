@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -10,7 +11,7 @@ import qs.services
 StyledRect {
     implicitWidth: 420
     implicitHeight: layout.implicitHeight + Tokens.padding.extraLarge * 2
-    color: Colours.palette.m3surfaceContainerHigh
+    color: Colours.palette.surfaceContainerHigh
     radius: Tokens.rounding.extraLarge
 
     ColumnLayout {
@@ -31,7 +32,7 @@ StyledRect {
             Layout.fillWidth: true
             text: Updates.run.command ?? ""
             textFormat: Text.PlainText
-            color: Colours.palette.m3onSurfaceVariant
+            color: Colours.palette.onSurfaceVariant
             font: Tokens.font.mono.small
             wrapMode: Text.Wrap
             maximumLineCount: 3

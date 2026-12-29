@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import qs.components
 import qs.components.containers
 import qs.components.controls
@@ -52,7 +53,7 @@ Item {
                 StyledText {
                     Layout.fillWidth: true
                     text: `${Tr.trN("%n update", "%n updates", Updates.count)}, ${Updates.checkedText(Time.date).toLowerCase()}`
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                 }
             }
 
@@ -85,7 +86,7 @@ Item {
 
                 Layout.fillWidth: true
                 implicitHeight: cardRow.implicitHeight + Tokens.padding.medium * 2
-                color: Colours.palette.m3tertiaryContainer
+                color: Colours.palette.tertiaryContainer
                 radius: Tokens.rounding.large
 
                 RowLayout {
@@ -97,7 +98,7 @@ Item {
 
                     MaterialIcon {
                         text: card.modelData.modelData.icon || "package_2"
-                        color: Colours.palette.m3onTertiaryContainer
+                        color: Colours.palette.onTertiaryContainer
                         fill: 1
                     }
 
@@ -107,7 +108,7 @@ Item {
                         StyledText {
                             Layout.fillWidth: true
                             text: card.modelData.updates.map(u => u.from ? `${u.name} ${u.from} → ${u.to}` : `${u.name} ${u.to}`.trim()).join("\n")
-                            color: Colours.palette.m3onTertiaryContainer
+                            color: Colours.palette.onTertiaryContainer
                             font: Tokens.font.body.builders.small.weight(Font.Medium).build()
                             wrapMode: Text.WordWrap
                         }
@@ -116,7 +117,7 @@ Item {
                             Layout.fillWidth: true
                             visible: !!text
                             text: card.ready ? card.modelData.modelData.note ?? "" : Tr.tr("Plug in the charger to install it")
-                            color: Colours.palette.m3onTertiaryContainer
+                            color: Colours.palette.onTertiaryContainer
                             wrapMode: Text.WordWrap
                         }
                     }
@@ -125,10 +126,10 @@ Item {
                         visible: !!card.modelData.modelData.update
                         disabled: !card.ready || Updates.updating
                         text: Tr.tr("Update %1").arg(card.modelData.updates.length === 1 ? card.modelData.updates[0].name : card.modelData.modelData.name)
-                        inactiveColour: Colours.palette.m3onTertiaryContainer
-                        inactiveOnColour: Colours.palette.m3tertiaryContainer
-                        disabledColour: Qt.alpha(Colours.palette.m3onTertiaryContainer, 0.1)
-                        disabledOnColour: Qt.alpha(Colours.palette.m3onTertiaryContainer, 0.5)
+                        inactiveColour: Colours.palette.onTertiaryContainer
+                        inactiveOnColour: Colours.palette.tertiaryContainer
+                        disabledColour: Qt.alpha(Colours.palette.onTertiaryContainer, 0.1)
+                        disabledOnColour: Qt.alpha(Colours.palette.onTertiaryContainer, 0.5)
                         onClicked: {
                             Updates.update([card.modelData.modelData.update]);
                             root.closed();
@@ -152,8 +153,8 @@ Item {
                     isRound: true
                     icon: modelData.error ? "error" : modelData.modelData.icon || "package_2"
                     text: `${modelData.modelData.name}  ${modelData.updates.length || (modelData.error ? "" : 0)}`.trim()
-                    inactiveColour: selected ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainer
-                    inactiveOnColour: selected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
+                    inactiveColour: selected ? Colours.palette.secondaryContainer : Colours.tPalette.surfaceContainer
+                    inactiveOnColour: selected ? Colours.palette.onSecondaryContainer : Colours.palette.onSurfaceVariant
                     onClicked: root.current = modelData.modelData.name
                 }
             }
@@ -162,7 +163,7 @@ Item {
         StyledRect {
             Layout.fillWidth: true
             implicitHeight: 280
-            color: Colours.tPalette.m3surfaceContainer
+            color: Colours.tPalette.surfaceContainer
             radius: Tokens.rounding.large
             clip: true
 
@@ -175,7 +176,7 @@ Item {
                     Layout.fillWidth: true
                     visible: !!root.source?.error
                     text: Tr.tr("Check failed: %1").arg(root.source?.error ?? "")
-                    color: Colours.palette.m3error
+                    color: Colours.palette.error
                     wrapMode: Text.Wrap
                     maximumLineCount: 6
                     elide: Text.ElideRight
@@ -184,7 +185,7 @@ Item {
                 StyledText {
                     visible: !root.source?.error && !root.source?.updates.length
                     text: Tr.tr("Nothing to update")
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                 }
 
                 StyledListView {
@@ -217,7 +218,7 @@ Item {
                         StyledText {
                             visible: !!update.modelData.from
                             text: `${update.modelData.from} →`
-                            color: Colours.palette.m3onSurfaceVariant
+                            color: Colours.palette.onSurfaceVariant
                             font: Tokens.font.mono.small
                         }
 
@@ -225,7 +226,7 @@ Item {
                             Layout.maximumWidth: list.width / 2
                             visible: !!update.modelData.to
                             text: update.modelData.to
-                            color: Colours.palette.m3primary
+                            color: Colours.palette.primary
                             font: Tokens.font.mono.small
                             elide: Text.ElideRight
                         }
@@ -241,7 +242,7 @@ Item {
             StyledText {
                 Layout.fillWidth: true
                 text: [root.canUpdateSource ? root.source.modelData.note : "", Updates.separate.length ? Tr.tr("Without %1").arg(Updates.separate.map(s => s.updates.map(u => u.name).join(", ")).join(", ")) : ""].filter(t => t).join("\n")
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
                 wrapMode: Text.WordWrap
             }
 
