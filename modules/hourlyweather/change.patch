@@ -1,16 +1,16 @@
 diff --git a/modules/dashboard/WeatherTab.qml b/modules/dashboard/WeatherTab.qml
-index 20420c4..e10664c 100644
+index 7c6ff91..83df04d 100644
 --- a/modules/dashboard/WeatherTab.qml
 +++ b/modules/dashboard/WeatherTab.qml
-@@ -3,6 +3,7 @@ import QtQuick.Layouts
- import Caelestia.Config
+@@ -4,6 +4,7 @@ import Caelestia.Config
  import Caelestia.I18n
+ import Caelestia.Scheme
  import qs.components
 +import qs.components.controls
  import qs.services
  import qs.utils
  
-@@ -10,6 +11,7 @@ Item {
+@@ -11,6 +12,7 @@ Item {
      id: root
  
      readonly property var today: Weather.forecast && Weather.forecast.length > 0 ? Weather.forecast[0] : null
@@ -18,7 +18,7 @@ index 20420c4..e10664c 100644
  
      implicitWidth: layout.implicitWidth > 800 ? layout.implicitWidth : 840
      implicitHeight: layout.implicitHeight
-@@ -133,14 +135,31 @@ Item {
+@@ -134,14 +136,31 @@ Item {
          StyledText {
              Layout.topMargin: Tokens.spacing.medium
              Layout.leftMargin: Tokens.padding.medium
@@ -27,7 +27,7 @@ index 20420c4..e10664c 100644
 -            text: Tr.tr("7-day forecast")
 +            text: root.hourly ? Tr.tr("Hourly forecast") : Tr.tr("7-day forecast")
              font: Tokens.font.body.builders.medium.weight(Font.DemiBold).build()
-             color: Colours.palette.m3onSurface
+             color: Colours.palette.onSurface
 +
 +            IconTextButton {
 +                anchors.right: parent.right

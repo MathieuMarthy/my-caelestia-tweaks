@@ -5,6 +5,7 @@ import QtQuick.Shapes
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import qs.components
 import qs.services
 import qs.utils
@@ -71,7 +72,7 @@ Flickable {
 
         ShapePath {
             strokeWidth: -1
-            fillColor: Qt.alpha(Colours.palette.m3tertiary, 0.12)
+            fillColor: Qt.alpha(Colours.palette.tertiary, 0.12)
 
             PathSvg {
                 path: `${root.curve} L ${root.pointX(root.hours.length - 1)} ${root.chartHeight} L ${root.pointX(0)} ${root.chartHeight} Z`
@@ -80,7 +81,7 @@ Flickable {
 
         ShapePath {
             strokeWidth: 2
-            strokeColor: Colours.palette.m3tertiary
+            strokeColor: Colours.palette.tertiary
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
 
@@ -114,7 +115,7 @@ Flickable {
                         anchors.bottom: dot.top
                         text: Weather.formatTemp(hour.modelData.tempC, true)
                         font: tempMetrics.font
-                        color: Colours.palette.m3onSurface
+                        color: Colours.palette.onSurface
                     }
 
                     StyledRect {
@@ -125,7 +126,7 @@ Flickable {
                         implicitWidth: root.dotSize
                         implicitHeight: root.dotSize
                         radius: Tokens.rounding.full
-                        color: Colours.palette.m3tertiary
+                        color: Colours.palette.tertiary
                     }
                 }
 
@@ -134,7 +135,7 @@ Flickable {
                     implicitHeight: info.implicitHeight + Tokens.padding.medium * 2
 
                     radius: Tokens.rounding.large
-                    color: Colours.tPalette.m3surfaceContainer
+                    color: Colours.tPalette.surfaceContainer
 
                     Column {
                         id: info
@@ -146,14 +147,14 @@ Flickable {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: Tr.formatDateTime(root.date(hour.modelData), Units.twelveHourClock ? "ha" : "hh:00")
                             font: Tokens.font.body.builders.medium.weight(Font.DemiBold).build()
-                            color: Colours.palette.m3primary
+                            color: Colours.palette.primary
                         }
 
                         MaterialIcon {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: hour.modelData.icon
                             fontStyle: Tokens.font.icon.extraLarge
-                            color: Colours.palette.m3secondary
+                            color: Colours.palette.secondary
                         }
 
                         Row {
@@ -164,14 +165,14 @@ Flickable {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: "water_drop"
                                 fontStyle: Tokens.font.icon.small
-                                color: Colours.palette.m3onSurfaceVariant
+                                color: Colours.palette.onSurfaceVariant
                             }
 
                             StyledText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: Strings.percent(hour.modelData.precipChance)
                                 font: Tokens.font.body.small
-                                color: Colours.palette.m3onSurfaceVariant
+                                color: Colours.palette.onSurfaceVariant
                             }
                         }
                     }
