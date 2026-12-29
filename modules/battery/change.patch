@@ -1,11 +1,11 @@
 diff --git a/modules/bar/popouts/Battery.qml b/modules/bar/popouts/Battery.qml
-index c5c6ddb..b529563 100644
+index f354cd5..f801a21 100644
 --- a/modules/bar/popouts/Battery.qml
 +++ b/modules/bar/popouts/Battery.qml
 @@ -6,6 +6,7 @@ import Caelestia.Config
  import Caelestia.I18n
+ import Caelestia.Scheme
  import qs.components
- import qs.services
 +import qs.modules.dashboard.performance
  
  Column {
@@ -26,7 +26,7 @@ index c5c6ddb..b529563 100644
      }
  
 diff --git a/modules/dashboard/Performance.qml b/modules/dashboard/Performance.qml
-index f87323a..b852a80 100644
+index 97be48f..b9f2b9e 100644
 --- a/modules/dashboard/Performance.qml
 +++ b/modules/dashboard/Performance.qml
 @@ -135,7 +135,7 @@ Item {

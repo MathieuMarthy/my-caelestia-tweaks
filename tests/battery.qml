@@ -5,11 +5,11 @@ import QtQuick.Layouts
 import QtTest
 import Quickshell
 import Quickshell.Services.UPower
+import Caelestia.Scheme
 import qs.components
 import qs.modules.bar.popouts
 import qs.modules.dashboard
 import qs.modules.dashboard.performance
-import qs.services
 
 // Runs in the real popout and Performance tab, with a fake battery because the container has none.
 ShellRoot {
@@ -150,12 +150,13 @@ ShellRoot {
             }
 
             function test_colours(): void {
-                for (const mode of [true, false]) {
-                    Colours.currentLight = mode;
+                for (const mode of [ColoursImpl.Light, ColoursImpl.Dark]) {
+                    Colours.setMode(mode, false); // false: only previewed, not saved
+                    tryVerify(() => Colours.mode === mode);
                     for (const item of [card, tank]) {
                         set(UPowerDeviceState.Discharging, 0.5);
-                        check(fill(item).color, Colours.palette.m3secondary);
-                        check(item.color, Colours.palette.m3secondaryContainer);
+                        check(fill(item).color, Colours.palette.secondary);
+                        check(item.color, Colours.palette.secondaryContainer);
                         check(shows(item, "bolt"), false);
                         for (const state of [UPowerDeviceState.Charging, UPowerDeviceState.PendingCharge, UPowerDeviceState.FullyCharged]) {
                             set(state, 0.5);

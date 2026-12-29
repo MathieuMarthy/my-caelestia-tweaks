@@ -5,9 +5,9 @@ import QtQuick.Layouts
 import Quickshell.Services.UPower
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import Caelestia.Services
 import qs.components
-import qs.services
 import qs.utils
 
 // The stock BatteryTank, with a horizontal layout, and green while plugged in.
@@ -20,9 +20,10 @@ ClipRect {
 
     readonly property bool charging: device.state === UPowerDeviceState.Charging
     readonly property bool pluggedIn: charging || [UPowerDeviceState.FullyCharged, UPowerDeviceState.PendingCharge].includes(device.state)
-    // Not m3success, which is almost grey in many schemes.
-    readonly property color fillColour: pluggedIn ? (Colours.light ? "#2d6a44" : "#74d68d") : Colours.palette.m3secondary
-    readonly property color backColour: pluggedIn ? (Colours.light ? "#b1f1c1" : "#1d4029") : Colours.palette.m3secondaryContainer
+    readonly property bool light: Colours.mode === ColoursImpl.Light
+    // Not success, which is almost grey in many schemes.
+    readonly property color fillColour: pluggedIn ? (root.light ? "#2d6a44" : "#74d68d") : Colours.palette.secondary
+    readonly property color backColour: pluggedIn ? (root.light ? "#b1f1c1" : "#1d4029") : Colours.palette.secondaryContainer
 
     color: backColour
     radius: Tokens.rounding.large
@@ -40,9 +41,9 @@ ClipRect {
         anchors.fill: parent
         anchors.margins: Tokens.padding.medium
 
-        accentColour: root.pluggedIn ? root.fillColour : Colours.palette.m3primary
-        textColour: Colours.palette.m3onSurface
-        subTextColour: Colours.palette.m3onSurfaceVariant
+        accentColour: root.pluggedIn ? root.fillColour : Colours.palette.primary
+        textColour: Colours.palette.onSurface
+        subTextColour: Colours.palette.onSurfaceVariant
     }
 
     StyledRect {
@@ -75,7 +76,7 @@ ClipRect {
                 }
                 GradientStop {
                     position: 0.5
-                    color: Qt.alpha("white", Colours.light ? 0.2 : 0.5) // The text on it is light in light mode
+                    color: Qt.alpha("white", root.light ? 0.2 : 0.5) // The text on it is light in light mode
                 }
                 GradientStop {
                     position: 1
@@ -106,8 +107,8 @@ ClipRect {
             width: layout.width
             height: layout.height
 
-            accentColour: root.pluggedIn ? root.backColour : Colours.palette.m3primaryContainer
-            textColour: root.pluggedIn ? root.backColour : Colours.palette.m3onSecondary
+            accentColour: root.pluggedIn ? root.backColour : Colours.palette.primaryContainer
+            textColour: root.pluggedIn ? root.backColour : Colours.palette.onSecondary
             subTextColour: root.backColour
         }
     }
