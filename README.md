@@ -40,7 +40,7 @@ Small vibe-codded modules for [caelestia shell](https://github.com/caelestia-dot
 
 ## Install
 
-You need `git` and caelestia installed from the package.
+You need `git` and caelestia installed from the package. Tested with caelestia-shell 2.7.0 and caelestia-cli 2.0.0.
 
 ```sh
 git clone https://github.com/MathieuMarthy/my-caelestia-tweaks
@@ -66,7 +66,7 @@ The hook contains the path to the repo: reinstall it if you move the folder. Wit
 | `./tweaks install [module...]` | enable modules (all by default), then restart the shell |
 | `./tweaks remove [module...]` | disable modules (all by default), then restart the shell |
 | `./tweaks update` | `git pull`, rebuild, then restart the shell |
-| `./tweaks rebuild` | rebuild only; run `caelestia shell -r -d` to see the result |
+| `./tweaks rebuild` | rebuild only; run `caelestia shell restart -d` to see the result |
 | `./tweaks status` | list modules: active, inactive or broken |
 | `./tweaks hook` | print the pacman hook |
 
@@ -116,7 +116,7 @@ Adds an icon to the status icons of the bar when there are updates: packages, AU
 
 The commands run in a terminal hidden in the `updates` special workspace of Hyprland, with the progress in the panel. The shell asks for the password of `sudo` in a window. When a command asks a question, such as whether to review an AUR package, or when one fails, the icon turns red and a notification offers to show the terminal. A question is recognised by the end of its line, so if nothing moves for long, show the terminal from the panel. Only the confirmation to install, which you gave by clicking, is answered for you, unless a Flatpak application wants new permissions. At the end, a notification lists the configuration files to review (`.pacnew`). A terminal that opens all its windows in one process, such as `kitty --single-instance`, may not stay hidden.
 
-It checks half a minute after the shell starts, then every two hours, and after each update started from the panel. Until the first check, it shows the result of the last one, kept in `~/.local/state/caelestia/updates.json`. `caelestia shell updates check` does it too. When a check fails, for example offline, the last known updates stay and the panel says so. The icon stays hidden if there were none.
+It checks half a minute after the shell starts, then every two hours, and after each update started from the panel. Until the first check, it shows the result of the last one, kept in `~/.local/state/caelestia/updates.json`. `caelestia shell ipc updates check` does it too. When a check fails, for example offline, the last known updates stay and the panel says so. The icon stays hidden if there were none.
 
 By default, it uses `checkupdates` (from `pacman-contrib`), `paru`, `git`, `flatpak` and `fwupdmgr`, and leaves out the sources whose tool is not installed. To find new firmware, fwupd also needs its list to be refreshed: `sudo systemctl enable --now fwupd-refresh.timer`.
 

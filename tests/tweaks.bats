@@ -15,12 +15,12 @@ setup() {
     mkdir -p "$T/bin" "$T/src" "$M/file/files/sub folder" "$XDG_CONFIG_HOME"
     cat > "$T/bin/caelestia" << 'SH'
 #!/bin/sh
-[ "$2" != -s ] || { [ ! -e "$T/start-fails" ]; exit; }
+[ "$2" != ipc ] || { [ ! -e "$T/start-fails" ]; exit; }
 [ -z "$TWEAKS_RESTART" ] || echo "leaked variable" >> "$T/shell"
 [ -e "$XDG_CONFIG_HOME/quickshell/caelestia" ] && where=copy || where=stock
 echo "$2 $where" >> "$T/shell"
-[ ! -e "$T/kill-fails" ] || [ "$2" != -k ] || exit 1
-[ "$2" != -r ] || sleep 20 3>&- & # the shell stays alive and inherits file descriptors, except the one bats waits for
+[ ! -e "$T/kill-fails" ] || [ "$2" != stop ] || exit 1
+[ "$2" != restart ] || sleep 20 3>&- & # the shell stays alive and inherits file descriptors, except the one bats waits for
 SH
     # shellcheck disable=SC2016 # expanded when the fake command runs
     printf '#!/bin/sh\necho "$@" >> "$T/notifs"\n' > "$T/bin/notify-send"
@@ -134,7 +134,7 @@ patch_for() { # module, old line, new line
     tweaks 0 remove
     [[ ! -e $D ]]
     tweaks 0 install good # fails if the restarted shell holds the lock
-    [[ $(cat "$T/shell") == $'-k copy\n-r stock\n-k stock\n-r copy' ]]
+    [[ $(cat "$T/shell") == $'stop copy\nrestart stock\nstop stock\nrestart copy' ]]
     tweaks 0 rebuild
     [[ $(wc -l < "$T/shell") == 4 ]] # rebuild does not restart the shell
 }
@@ -165,7 +165,7 @@ patch_for() { # module, old line, new line
     git -C "$T/repo" commit -qam 2
     timeout 10 "$T/clone/tweaks" update > "$T/out" 2>&1
     [[ $(cat "$D/shell.qml") == new ]]
-    [[ $(cat "$T/shell") == $'-k copy\n-r copy' ]]
+    [[ $(cat "$T/shell") == $'stop copy\nrestart copy' ]]
 }
 
 @test "the hook runs as the user, even without USER" {

@@ -1,5 +1,6 @@
 import QtQuick
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.services
 
@@ -44,7 +45,7 @@ Item {
         scale: 0.5 + root.shown / 2
         opacity: root.shown
         text: Updates.attention ? "deployed_code_alert" : "deployed_code_update"
-        color: Updates.attention ? Colours.palette.m3error : root.colour
+        color: Updates.attention ? Colours.palette.error : root.colour
         fill: 1
 
         // For an update that is not part of "Update all", such as the BIOS.
@@ -57,7 +58,7 @@ Item {
             implicitWidth: Tokens.padding.small
             implicitHeight: implicitWidth
             radius: Tokens.rounding.full
-            color: Colours.palette.m3tertiary
+            color: Colours.palette.tertiary
         }
 
         // The updates of "Update all", without those of the dot.
@@ -78,7 +79,7 @@ Item {
                 anchors.centerIn: parent
                 text: Updates.count > 99 ? "99+" : Updates.count
                 font: Tokens.font.label.builders.small.size(8).weight(Font.Bold).build() // covers less of the icon
-                color: Colours.palette.m3surfaceContainer
+                color: Colours.palette.surfaceContainer
             }
         }
     }

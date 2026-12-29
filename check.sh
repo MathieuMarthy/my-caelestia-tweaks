@@ -21,6 +21,10 @@ check_modules() (
     XDG_CONFIG_HOME=$sandbox/config ./tweaks install "$@" || return 1
     # As in a real home: Quickshell only watches the folders of apps that exist when it starts.
     mkdir -p "$sandbox/home/.local/share/applications" || return 1
+    # Since caelestia 2.7, ColouredIcon loads a theme icon from two threads at once, which crashes
+    # Quickshell most of the time here. With its own logo, caelestia draws a shape instead of the OS icon.
+    mkdir -p "$sandbox/config/caelestia" &&
+        echo '{"general": {"logo": "caelestia"}}' > "$sandbox/config/caelestia/shell.json" || return 1
 
     code=0
     shell=$sandbox/config/quickshell/caelestia

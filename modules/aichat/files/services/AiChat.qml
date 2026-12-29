@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Caelestia.I18n
+import Caelestia.Models
 import qs.components.filedialog
 import qs.utils
 
@@ -34,8 +35,7 @@ Singleton {
 
     readonly property FileDialog imagePicker: FileDialog {
         title: Tr.tr("Select an image")
-        filterLabel: Tr.tr("Image files")
-        filters: ["png", "jpg", "jpeg", "webp", "heic", "heif"]
+        filters: FileSystemModel.Images // attach() then turns away the types Gemini doesn't take
         onAccepted: path => root.attachFile(path)
     }
 

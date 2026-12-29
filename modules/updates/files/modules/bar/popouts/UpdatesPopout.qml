@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -27,7 +28,7 @@ ColumnLayout {
 
         StyledText {
             text: Updates.checkedText(Time.date)
-            color: Colours.palette.m3onSurfaceVariant
+            color: Colours.palette.onSurfaceVariant
         }
 
         IconButton {
@@ -45,7 +46,7 @@ ColumnLayout {
     StyledRect {
         Layout.fillWidth: true
         implicitHeight: list.implicitHeight + Tokens.padding.medium * 2
-        color: Colours.tPalette.m3surfaceContainer
+        color: Colours.tPalette.surfaceContainer
         radius: Tokens.rounding.large
 
         ColumnLayout {
@@ -78,7 +79,7 @@ ColumnLayout {
                     StyledText {
                         visible: !!row.modelData.error
                         text: Tr.tr("Check failed")
-                        color: Colours.palette.m3error
+                        color: Colours.palette.error
                     }
 
                     StyledText {
@@ -101,7 +102,7 @@ ColumnLayout {
 
             Layout.fillWidth: true
             implicitHeight: cardRow.implicitHeight + Tokens.padding.medium * 2
-            color: Colours.palette.m3tertiaryContainer
+            color: Colours.palette.tertiaryContainer
             radius: Tokens.rounding.large
 
             RowLayout {
@@ -113,7 +114,7 @@ ColumnLayout {
 
                 MaterialIcon {
                     text: card.modelData.modelData.icon || "package_2"
-                    color: Colours.palette.m3onTertiaryContainer
+                    color: Colours.palette.onTertiaryContainer
                     fill: 1
                 }
 
@@ -123,7 +124,7 @@ ColumnLayout {
                     StyledText {
                         Layout.fillWidth: true
                         text: Tr.tr("New %1 update").arg(card.modelData.updates.map(u => u.name).join(", "))
-                        color: Colours.palette.m3onTertiaryContainer
+                        color: Colours.palette.onTertiaryContainer
                         font: Tokens.font.body.builders.small.weight(Font.Medium).build()
                         wrapMode: Text.WordWrap
                     }
@@ -131,7 +132,7 @@ ColumnLayout {
                     StyledText {
                         Layout.fillWidth: true
                         text: Tr.tr("See the details to install it")
-                        color: Colours.palette.m3onTertiaryContainer
+                        color: Colours.palette.onTertiaryContainer
                         wrapMode: Text.WordWrap
                     }
                 }

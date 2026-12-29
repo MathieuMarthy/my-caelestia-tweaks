@@ -90,23 +90,23 @@ prepare() {
 # disappears, so the shell must be stopped before the swap and started after it.
 stop_shell() {
     if [[ -z $RESTART && -e $DEST ]]; then
-        echo "To see the result: caelestia shell -r -d"
+        echo "To see the result: caelestia shell restart -d"
     elif [[ -z $RESTART || -z ${WAYLAND_DISPLAY:-} ]] || ! hash caelestia qs 2> /dev/null; then
         echo "Shell not restarted: log out and back in to see the result."
     else
         STOPPED=1
-        caelestia shell -k || die "could not stop the shell, nothing was changed"
+        caelestia shell stop || die "could not stop the shell, nothing was changed"
     fi
 }
 
 cleanup() {
     [[ -z $WORK ]] || rm -rf "$WORK" || true
     [[ -n $STOPPED ]] || return 0
-    # -r waits for an old shell that is still closing, for example after a Ctrl-C.
+    # restart waits for an old shell that is still closing, for example after a Ctrl-C.
     # 9>&-: otherwise the restarted shell would hold the lock for as long as it runs.
-    caelestia shell -r -d 9>&- || true
-    # The command above succeeds even if the config fails to load; -s needs a running shell.
-    if ! caelestia shell -s > /dev/null 2>&1; then
+    caelestia shell restart -d 9>&- || true
+    # The command above succeeds even if the config fails to load; ipc needs a running shell.
+    if ! caelestia shell ipc > /dev/null 2>&1; then
         echo "tweaks: the shell did not start, run '$REPO/tweaks remove' to go back to stock caelestia" >&2
         exit 1
     fi

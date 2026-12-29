@@ -6,6 +6,7 @@ import QtQuick.Templates
 import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Scheme
 import qs.components
 import qs.components.containers
 import qs.components.controls
@@ -123,7 +124,7 @@ Item {
                 MaterialIcon {
                     Layout.alignment: Qt.AlignHCenter
                     text: "auto_awesome"
-                    color: Colours.palette.m3primary
+                    color: Colours.palette.primary
                     fontStyle: Tokens.font.icon.extraLarge
                     fill: 1
                 }
@@ -131,7 +132,7 @@ Item {
                 StyledText {
                     Layout.alignment: Qt.AlignHCenter
                     text: AiChat.hasKey ? Tr.tr("What do you want to know?") : Tr.tr("No Gemini API key")
-                    color: Colours.palette.m3primary
+                    color: Colours.palette.primary
                     font: Tokens.font.headline.builders.small.build()
                 }
 
@@ -140,7 +141,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     // TRANSLATORS: %1 = a file path
                     text: AiChat.hasKey ? Tr.tr("Paste an image with Ctrl+V to ask about it") : Tr.tr("Create a key on aistudio.google.com/apikey, then save it alone in %1").arg(Paths.shortenHome(AiChat.keyPath))
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                     wrapMode: Text.Wrap
                 }
             }
@@ -152,7 +153,7 @@ Item {
             Layout.rightMargin: Tokens.padding.large
             visible: text
             text: AiChat.error
-            color: Colours.palette.m3error
+            color: Colours.palette.error
             wrapMode: Text.Wrap
             maximumLineCount: 3
             elide: Text.ElideRight
@@ -162,7 +163,7 @@ Item {
             Layout.fillWidth: true
             implicitHeight: composer.implicitHeight + Tokens.padding.medium * 2
             radius: Tokens.rounding.large
-            color: Colours.tPalette.m3surfaceContainer
+            color: Colours.tPalette.surfaceContainer
 
             ColumnLayout {
                 id: composer
@@ -219,8 +220,8 @@ Item {
                         implicitHeight: contentHeight + topPadding + bottomPadding // not set by the template
                         textFormat: TextEdit.PlainText
                         wrapMode: TextEdit.Wrap
-                        color: Colours.palette.m3onSurface
-                        selectionColor: Qt.alpha(Colours.palette.m3primary, 0.4)
+                        color: Colours.palette.onSurface
+                        selectionColor: Qt.alpha(Colours.palette.primary, 0.4)
                         selectedTextColor: color
                         font: Tokens.font.body.medium
                         renderType: TextEdit.NativeRendering
@@ -250,7 +251,7 @@ Item {
                             y: input.topPadding
                             visible: !input.text && !input.preeditText
                             text: Tr.tr("Ask anything")
-                            color: Colours.palette.m3onSurfaceVariant
+                            color: Colours.palette.onSurfaceVariant
                             font: input.font
                         }
                     }
@@ -327,7 +328,7 @@ Item {
         // Scrolls when the list is higher than the space above the button.
         implicitHeight: Math.min(options.implicitHeight + Tokens.padding.extraSmall * 2, buttonPosition.y - Tokens.spacing.small)
         radius: Tokens.rounding.large
-        color: Colours.palette.m3surfaceContainerHigh
+        color: Colours.palette.surfaceContainerHigh
 
         StyledFlickable {
             id: optionsView
@@ -374,10 +375,10 @@ Item {
                         implicitWidth: optionText.implicitWidth + Tokens.padding.medium * 2
                         implicitHeight: optionText.implicitHeight + Tokens.padding.medium * 2
                         radius: Tokens.rounding.medium
-                        color: current ? Colours.palette.m3secondaryContainer : "transparent"
+                        color: current ? Colours.palette.secondaryContainer : "transparent"
 
                         StateLayer {
-                            color: Colours.palette.m3onSurface
+                            color: Colours.palette.onSurface
                             onClicked: {
                                 if (root.picking === "level")
                                     AiChat.level = option.modelData.id;
@@ -393,7 +394,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             x: Tokens.padding.medium
                             text: option.modelData.name
-                            color: option.current ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+                            color: option.current ? Colours.palette.onSecondaryContainer : Colours.palette.onSurface
                         }
                     }
                 }
@@ -446,7 +447,7 @@ Item {
                 height: userText.height + Tokens.padding.small * 2
                 radius: Tokens.rounding.large
                 bottomRightRadius: Tokens.rounding.extraSmall
-                color: Colours.palette.m3primaryContainer
+                color: Colours.palette.primaryContainer
 
                 StyledText {
                     id: userText
@@ -455,7 +456,7 @@ Item {
                     y: Tokens.padding.small
                     width: parent.width - Tokens.padding.large * 2
                     text: message.text
-                    color: Colours.palette.m3onPrimaryContainer
+                    color: Colours.palette.onPrimaryContainer
                     wrapMode: Text.Wrap
                 }
             }
@@ -471,7 +472,7 @@ Item {
             MaterialIcon {
                 Layout.alignment: Qt.AlignTop
                 text: "auto_awesome"
-                color: Colours.palette.m3primary
+                color: Colours.palette.primary
                 fill: 1
             }
 
@@ -483,7 +484,7 @@ Item {
                     Layout.fillWidth: true
                     visible: !message.text
                     text: Tr.tr("Thinking...")
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
 
                     SequentialAnimation on opacity {
                         running: !message.text
@@ -515,7 +516,7 @@ Item {
                         Layout.fillWidth: true
                         implicitHeight: blockRow.implicitHeight + blockRow.anchors.margins * 2
                         radius: Tokens.rounding.medium
-                        color: code ? Colours.tPalette.m3surfaceContainer : "transparent"
+                        color: code ? Colours.tPalette.surfaceContainer : "transparent"
 
                         RowLayout {
                             id: blockRow
@@ -530,7 +531,7 @@ Item {
                                 text: root.safeMarkdown(block.code ? block.text.replace(/\t/g, "    ") : block.text)
                                 textFormat: block.code ? Text.PlainText : Text.MarkdownText
                                 font: block.code ? Tokens.font.mono.small : Tokens.font.body.small
-                                color: Colours.palette.m3onSurface
+                                color: Colours.palette.onSurface
                                 wrapMode: Text.Wrap
                                 onLinkActivated: link => {
                                     if (/^https?:\/\//.test(link))
@@ -568,7 +569,7 @@ Item {
         implicitWidth: 64
         implicitHeight: 48
         radius: Tokens.rounding.small
-        color: Colours.tPalette.m3surfaceContainerHigh
+        color: Colours.tPalette.surfaceContainerHigh
 
         Image {
             id: image
@@ -591,10 +592,10 @@ Item {
         implicitWidth: Math.min(choiceRow.implicitWidth, 240) + Tokens.padding.medium * 2
         implicitHeight: choiceRow.implicitHeight + Tokens.padding.small * 2
         radius: Tokens.rounding.full
-        color: Colours.palette.m3secondaryContainer
+        color: Colours.palette.secondaryContainer
 
         StateLayer {
-            color: Colours.palette.m3onSecondaryContainer
+            color: Colours.palette.onSecondaryContainer
             onClicked: choice.clicked()
         }
 
@@ -610,14 +611,14 @@ Item {
                 id: label
 
                 Layout.fillWidth: true
-                color: Colours.palette.m3onSecondaryContainer
+                color: Colours.palette.onSecondaryContainer
                 font: Tokens.font.label.small
                 elide: Text.ElideRight
             }
 
             MaterialIcon {
                 text: "expand_more"
-                color: Colours.palette.m3onSecondaryContainer
+                color: Colours.palette.onSecondaryContainer
             }
         }
     }
