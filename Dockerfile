@@ -18,6 +18,10 @@ RUN for package in libcava qt6-m3shapes-git quickshell-git; do \
 # Docker rebuilds from here when a new version of caelestia is released.
 # The last copy adds the QML files that qmllint needs, which are not installed.
 ADD https://github.com/caelestia-dots/shell/releases/latest/download/caelestia-shell-latest.tar.gz /tmp/
+# The library the shell's plugin needs. Built after the ADD, so each new release of the shell gets the latest one.
+RUN su builder -c "git clone --depth 1 https://aur.archlinux.org/caelestia-lib.git /tmp/caelestia-lib \
+        && cd /tmp/caelestia-lib && makepkg -si --noconfirm" \
+    && rm -rf /tmp/caelestia-lib && pacman -Scc --noconfirm
 RUN mkdir /tmp/caelestia && tar xf /tmp/caelestia-shell-latest.tar.gz -C /tmp/caelestia --strip-components 1 \
     && cd /tmp/caelestia \
     && cmake -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_SYSCONFDIR=/etc \
