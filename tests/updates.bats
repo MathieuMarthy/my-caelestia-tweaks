@@ -204,3 +204,62 @@ wait_for() { # expression
     printf '\003' > "$DIR.keys"
     wait_for 's["status"] == "closed"'
 }
+
+# Fake paru, or another tool, and caelestia, which write what they do to $DIR.log.
+fake_tools() { # exit code, tool
+    local tool=${2:-paru}
+    mkdir "$DIR.bin"
+    printf '#!/bin/sh\necho "%s $*" >> "%s"\nexit %s\n' "$tool" "$DIR.log" "$1" > "$DIR.bin/$tool"
+    # As the real one, it opens its review in a terminal, and pacman asks its questions on stderr.
+    # shellcheck disable=SC2016 # expanded by the fake caelestia
+    printf '#!/bin/sh\necho "caelestia $*" >> "%s"\n[ ! -t 1 ] || { echo review >> "%s"; exit; }
+[ -t 0 ] && [ ! -t 2 ] || exit 1\necho list\nprintf ":: Do you want to remove these packages? [Y/n] " >&2\nread -r a; [ "$a" = y ]\n' \
+        "$DIR.log" "$DIR.log" > "$DIR.bin/caelestia"
+    chmod +x "$DIR.bin"/*
+    PATH=$DIR.bin:$PATH
+}
+
+@test "updates the dots without the review of caelestia, but asks before removing packages" {
+    fake_tools 0
+    start "update-caelestia"
+    wait_for 's.get("waiting") and "remove these packages" in s["label"]'
+    echo y > "$DIR.keys"
+    wait_for 's["status"] == "done"'
+    [[ $(cat "$DIR.log") == $'paru -Syu\ncaelestia update --no-upgrade' ]]
+}
+
+@test "refusing to remove the packages is a failure" {
+    fake_tools 0
+    start "update-caelestia"
+    wait_for 's.get("waiting")'
+    echo n > "$DIR.keys"
+    wait_for 's["status"] == "failed"'
+}
+
+@test "doesn't update the dots when the packages fail" {
+    fake_tools 1
+    start "update-caelestia"
+    wait_for 's["status"] == "failed"'
+    [[ $(cat "$DIR.log") == "paru -Syu" ]]
+}
+
+@test "updates the packages with yay without paru" {
+    fake_tools 1 yay
+    start "update-caelestia"
+    wait_for 's["status"] == "failed"'
+    [[ $(cat "$DIR.log") == "yay -Syu" ]]
+}
+
+@test "sudo remembers the password until the end, once it was given" {
+    mkdir "$DIR.bin"
+    printf '#!/bin/sh\necho "sudo $*" >> "%s"\n' "$DIR.sudo" > "$DIR.bin/sudo"
+    printf '#!/usr/bin/env python3\nimport sys\nsys.path.insert(0, "%s")\nsys.dont_write_bytecode = True\nimport run\nrun.SUDO_REFRESH = 0.1\nrun.Runner(sys.argv[1], sys.argv[2:]).run()\n' \
+        "$ASSETS" > "$DIR.bin/run.py"
+    chmod +x "$DIR.bin"/*
+    ASSETS=$DIR.bin PATH=$DIR.bin:$PATH start "sleep 1; cp '$DIR.sudo' '$DIR.before'; \$SUDO_ASKPASS; sleep 1"
+    wait_for 's.get("ask", "") != ""'
+    [[ ! -e $DIR.before ]]
+    echo secret > "$DIR/password"
+    wait_for 's["status"] == "done"'
+    [[ $(sort -u "$DIR.sudo") == "sudo -n -v" ]]
+}

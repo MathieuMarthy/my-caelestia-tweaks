@@ -13,15 +13,18 @@ import os
 import pty
 import re
 import select
+import shutil
 import signal
 import subprocess
 import sys
 import termios
+import threading
 import time
 import tty
 
 ASSETS = os.path.dirname(os.path.abspath(__file__))
 TICK = 0.2  # seconds
+SUDO_REFRESH = 60  # seconds, less than the time sudo remembers the password
 
 # The user already said yes to these by clicking "Update". Any other question is left to them, and so are the new
 # permissions of a Flatpak application.
@@ -39,6 +42,20 @@ FLATPAK = re.compile(r"(?:Installing|Updating) (\d+)/(\d+)…")
 TO_REVIEW = re.compile(r"(/\S+\.(?:pacnew|pacsave|new))\b")  # configuration files that were not replaced
 
 
+def keep_sudo(sudo, asked):
+    """Makes sudo remember the password until the end, once it has asked for it: building a package can take longer."""
+    while True:
+        time.sleep(SUDO_REFRESH)
+        if os.path.exists(asked):
+            subprocess.run(
+                [sudo, "-n", "-v"],
+                check=False,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+
+
 def run_all(commands, results):
     """Runs the commands in order, in the same session, so sudo asks for the password once."""
     stopped = []
@@ -48,7 +65,7 @@ def run_all(commands, results):
             break
         os.write(results, json.dumps(["run", command]).encode() + b"\n")
         print(f"{HEADER}{command}\x1b[0m", flush=True)
-        # A cancelled command can still say that it succeeded, as caelestia update does.
+        # A cancelled command can still say that it succeeded, as the review of caelestia update does.
         if subprocess.run(["sh", "-c", command], check=False, close_fds=True).returncode or stopped:
             os.write(results, json.dumps(["failed", command]).encode() + b"\n")
         print(flush=True)
@@ -68,6 +85,7 @@ class Runner:
                 os.remove(os.path.join(folder, name))
         self.save()
 
+        sudo = shutil.which("sudo")  # not the one of this folder
         os.environ["UPDATES_LC_ALL"] = os.environ.get("LC_ALL", "")  # for bin/qs
         os.environ["LC_ALL"] = "C.UTF-8"  # to recognise the output
         os.environ["PATH"] = f"{ASSETS}/bin:{os.environ['PATH']}"  # its sudo asks for the password in the shell
@@ -76,6 +94,8 @@ class Runner:
         self.results, results = os.pipe()
         self.child, self.terminal = pty.fork()
         if not self.child:
+            if sudo:
+                threading.Thread(target=keep_sudo, args=(sudo, os.path.join(folder, "asked")), daemon=True).start()
             run_all(commands, results)
             os._exit(0)
         os.close(results)

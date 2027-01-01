@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Updates Pacman and AUR, then the dots, but not the dots when the packages fail.
+set -o pipefail
+if command -v paru > /dev/null; then
+    paru -Syu
+elif command -v yay > /dev/null; then
+    yay -Syu
+else
+    sudo pacman -Syu
+fi || exit
+# caelestia only opens its full-screen review when it writes to a terminal. Its --noconfirm would also hide it, but would
+# skip the review of the AUR packages and remove the packages that the dots no longer use without asking.
+# pacman writes its questions to stderr: in the same pipe, they stay after the text that comes before them.
+caelestia update --no-upgrade 2>&1 | cat

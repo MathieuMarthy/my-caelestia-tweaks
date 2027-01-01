@@ -6,20 +6,20 @@
             "icon": "deployed_code",
             "check": "checkupdates",
             "update": "sudo pacman -Syu",
-            "updateAll": "caelestia update"
+            "updateAll": "update-caelestia"
         },
         {
             "name": "AUR",
             "icon": "inventory_2",
             "check": "paru -Qua 2> /dev/null || paru -Qua --nodevel",
             "update": "paru -Sua",
-            "updateAll": "caelestia update"
+            "updateAll": "update-caelestia"
         },
         {
             "name": "Caelestia",
             "icon": "palette",
-            "check": "cd \"${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/dots\" 2> /dev/null || exit 127; git fetch -q && git log --format=%s \"$(grep -oP '\"applied_rev\": *\"\\K\\w+' ../dots-state.json)..@{u}\"",
-            "update": "caelestia update",
+            "check": "cd \"${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/dots\" 2> /dev/null || exit 127; git fetch -q && git log --format=%s \"$(grep -oP '\"applied(_r|R)ev\": *\"\\K\\w+' ../dots-state.json)..@{u}\"",
+            "update": "update-caelestia",
             "note": "Updates Pacman and AUR first"
         },
         {
