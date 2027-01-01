@@ -358,6 +358,10 @@ ShellRoot {
                     git -C origin commit -qm 'feat: one' --allow-empty
                     git -C origin commit -qm 'fix: two' --allow-empty
                     [ "$(sh -c "$2")" = "$(printf 'fix: two\\nfeat: one')" ]
+                    # caelestia-cli 2.0 renamed the key, and moves the clone even when the update is cancelled.
+                    printf '{\\n    "appliedRev": "%s"\\n}' "$(git -C origin rev-parse HEAD~2)" > state/caelestia/dots-state.json
+                    git -C state/caelestia/dots reset -q --hard origin/main
+                    [ "$(sh -c "$2")" = "$(printf 'fix: two\\nfeat: one')" ]
 
                     # A git package that doesn't answer must not hide the others.
                     echo '#!/bin/sh
