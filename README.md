@@ -120,7 +120,7 @@ It checks half a minute after the shell starts, then every two hours, and after 
 
 By default, it uses `checkupdates` (from `pacman-contrib`), `paru`, `git`, `flatpak` and `fwupdmgr`, and leaves out the sources whose tool is not installed. To find new firmware, fwupd also needs its list to be refreshed: `sudo systemctl enable --now fwupd-refresh.timer`.
 
-To change the sources, copy `modules/updates/files/assets/updates/sources.json` to `~/.config/caelestia/updates.json` and edit it. The next check reads it. Remove the sources you don't use: in your own file, a missing tool is an error. `update-caelestia`, which "Update all" uses, is a script of the module. It runs `paru -Syu`, then `caelestia update` without its full-screen review. It only works if you installed the dots with `caelestia install`: otherwise, set `updateAll` to `paru -Syu` for Pacman and AUR. If you refuse to remove the packages that the dots no longer use, the dots are not updated: run `caelestia update` in a terminal to choose which ones to keep.
+To change the sources, copy `modules/updates/files/assets/updates/sources.json` to `~/.config/caelestia/updates.json` and edit it. The next check reads it. Remove the sources you don't use: in your own file, a missing tool is an error. `update-caelestia`, which "Update all" uses, is a script of the module. It runs `paru -Syu`, or `yay` or `pacman` without `paru`, then `caelestia update` without its full-screen review. It only works if you installed the dots with `caelestia install`: otherwise, set `updateAll` to `paru -Syu` for Pacman and AUR. If you refuse to remove the packages that the dots no longer use, the dots are not updated: run `caelestia update` in a terminal to choose which ones to keep.
 
 | Key | Effect |
 |---|---|

@@ -205,13 +205,15 @@ wait_for() { # expression
     wait_for 's["status"] == "closed"'
 }
 
-# Fake paru and caelestia, which write what they do to $DIR.log.
-fake_tools() {
+# Fake paru, or another tool, and caelestia, which write what they do to $DIR.log.
+fake_tools() { # exit code, tool
+    local tool=${2:-paru}
     mkdir "$DIR.bin"
-    printf '#!/bin/sh\necho "paru $*" >> "%s"\nexit %s\n' "$DIR.log" "$1" > "$DIR.bin/paru"
+    printf '#!/bin/sh\necho "%s $*" >> "%s"\nexit %s\n' "$tool" "$DIR.log" "$1" > "$DIR.bin/$tool"
     # As the real one, it opens its review in a terminal, and pacman asks its questions on stderr.
+    # shellcheck disable=SC2016 # expanded by the fake caelestia
     printf '#!/bin/sh\necho "caelestia $*" >> "%s"\n[ ! -t 1 ] || { echo review >> "%s"; exit; }
-[ -t 0 ] || exit 1\nprintf ":: Do you want to remove these packages? [Y/n] " >&2\nread -r a; [ "$a" = y ]\n' \
+[ -t 0 ] && [ ! -t 2 ] || exit 1\necho list\nprintf ":: Do you want to remove these packages? [Y/n] " >&2\nread -r a; [ "$a" = y ]\n' \
         "$DIR.log" "$DIR.log" > "$DIR.bin/caelestia"
     chmod +x "$DIR.bin"/*
     PATH=$DIR.bin:$PATH
@@ -239,6 +241,13 @@ fake_tools() {
     start "update-caelestia"
     wait_for 's["status"] == "failed"'
     [[ $(cat "$DIR.log") == "paru -Syu" ]]
+}
+
+@test "updates the packages with yay without paru" {
+    fake_tools 1 yay
+    start "update-caelestia"
+    wait_for 's["status"] == "failed"'
+    [[ $(cat "$DIR.log") == "yay -Syu" ]]
 }
 
 @test "sudo remembers the password until the end, once it was given" {
